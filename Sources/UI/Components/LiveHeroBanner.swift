@@ -50,15 +50,18 @@ struct LiveHeroBanner: View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.07, green: 0.16, blue: 0.40), Palette.canvas],
                            startPoint: .topTrailing, endPoint: .bottomLeading)
-            // The channel's logo, huge and soft, as the "artwork".
-            ArtworkView(url: item.logoURL, title: item.channelName, aspect: 1, style: .poster, size: .logo)
-                .frame(width: 520, height: 520)
-                .blur(radius: 1)
-                .opacity(0.22)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .padding(.trailing, Metrics.screenMargin)
-                .id(item.id)
-                .transition(.opacity)
+            // The channel's logo, huge and soft, as the "artwork" — only a
+            // real logo; a generated placeholder would just be a grey box.
+            if item.logoURL != nil {
+                ArtworkView(url: item.logoURL, title: item.channelName, aspect: 1, style: .poster, size: .logo)
+                    .frame(width: 520, height: 520)
+                    .blur(radius: 1)
+                    .opacity(0.22)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, Metrics.screenMargin)
+                    .id(item.id)
+                    .transition(.opacity)
+            }
             LinearGradient(colors: [.clear, Palette.canvas], startPoint: .center, endPoint: .bottom)
         }
     }
