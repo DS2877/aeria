@@ -23,7 +23,7 @@ public final class SearchViewModel {
 
     /// The last handful of queries the viewer actually ran, newest first.
     public private(set) var recentQueries: [String] = []
-    private let recentKey = "search.recent.v1"
+    private var recentKey: String { mode == .tv ? "search.recent.v1.tv" : "search.recent.v1" }
     private let recentLimit = 8
     private let defaults = UserDefaults.standard
 
@@ -52,11 +52,18 @@ public final class SearchViewModel {
     private let ai: AIService
     private let localParser = DeterministicQueryParser()
 
-    public init(repository: any CatalogQuerying, engine: SearchEngine, ai: AIService) {
+    /// TV search finds channels and guide programmes; Movies & Series search
+    /// finds films and series.
+    public let mode: AppMode
+
+    public init(repository: any CatalogQuerying, engine: SearchEngine, ai: AIService, mode: AppMode = .vod) {
         self.repository = repository
         self.engine = engine
         self.ai = ai
-        if let saved = defaults.stringArray(forKey: recentKey) { recentQueries = saved }
+        self.mode = mode
+        if let saved = defaults.stringArray(forKey: mode == .tv ? "search.recent.v1.tv" : "search.recent.v1") {
+            recentQueries = saved
+        }
     }
 
     /// As-you-type search. On-device parser only — nothing leaves the device
@@ -100,7 +107,10 @@ public final class SearchViewModel {
         if results.isEmpty && programmes.isEmpty { isSearching = true }
         defer { isSearching = false }
 
-        let found = await repository.search(parsed, limit: 150)
+        let found = await repository.search(parsed, limit: 150).filter { result in
+            if case .channel = result.item { return mode == .tv }
+            return mode == .vod
+        }
         guard !Task.isCancelled else { return }
 
         // Programme titles: the leftover free text, or — when the parser read
@@ -110,7 +120,7 @@ public final class SearchViewModel {
         let programmeQuery = parsed.freeText.isEmpty ? text : parsed.freeText
         let words = programmeQuery.split(separator: " ").count
         var progs: [ProgrammeHit] = []
-        if words <= 4 {
+        if words <= 4, mode == .tv {
             progs = await repository.searchProgrammes(text: programmeQuery, limit: 24)
         }
         guard !Task.isCancelled else { return }
@@ -143,7 +153,7 @@ public final class SearchViewModel {
     /// where one is known. A no-op until the catalog revision actually changes,
     /// so the staged-import revision storm doesn't re-query it repeatedly.
     public func loadTrending(ratings: [String: Double], revision: Int) async {
-        guard revision != trendingRevision else { return }
+        guard revision != trendingRevision, mode == .vod else { return }
         trendingRevision = revision
         let items = await repository.recentlyAdded(limit: 30).map { SearchResult(item: $0, score: 0) }
         trending = items

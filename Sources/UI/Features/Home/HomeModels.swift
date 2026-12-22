@@ -97,20 +97,61 @@ public struct TonightItem: Identifiable, Sendable, Codable {
     }
 }
 
+/// A channel featured at the top of the TV Home: what's on now, how far in,
+/// and what's next.
+public struct LiveHeroItem: Identifiable, Sendable, Codable, Hashable {
+    public var id: CatalogID { channelID }
+    public let channelID: CatalogID
+    public let channelName: String
+    public let logoURL: URL?
+    public let programTitle: String
+    public let programDescription: String?
+    public let start: Date
+    public let stop: Date
+    public let nextTitle: String?
+    public let nextStart: Date?
+    /// Why it's featured: "Recently watched", "Your channel", "Live now".
+    public let reason: String
+
+    public init(channelID: CatalogID, channelName: String, logoURL: URL?, programTitle: String,
+                programDescription: String?, start: Date, stop: Date, nextTitle: String?,
+                nextStart: Date?, reason: String) {
+        self.channelID = channelID
+        self.channelName = channelName
+        self.logoURL = logoURL
+        self.programTitle = programTitle
+        self.programDescription = programDescription
+        self.start = start
+        self.stop = stop
+        self.nextTitle = nextTitle
+        self.nextStart = nextStart
+        self.reason = reason
+    }
+
+    public func progress(at date: Date) -> Double {
+        let total = stop.timeIntervalSince(start)
+        guard total > 0 else { return 0 }
+        return Swift.min(1, Swift.max(0, date.timeIntervalSince(start) / total))
+    }
+}
+
 public struct HomeContent: Sendable, Codable {
     public var heroes: [HomeCard]
     public var rows: [HomeRow]
     public var tonight: [TonightItem]
+    /// TV Home only: the live banner.
+    public var liveHeroes: [LiveHeroItem]
 
-    public init(heroes: [HomeCard], rows: [HomeRow], tonight: [TonightItem]) {
+    public init(heroes: [HomeCard], rows: [HomeRow], tonight: [TonightItem], liveHeroes: [LiveHeroItem] = []) {
         self.heroes = heroes
         self.rows = rows
         self.tonight = tonight
+        self.liveHeroes = liveHeroes
     }
 
     public var hero: HomeCard? { heroes.first }
 
-    public var isEmpty: Bool { heroes.isEmpty && rows.isEmpty }
+    public var isEmpty: Bool { heroes.isEmpty && rows.isEmpty && liveHeroes.isEmpty }
 
     public static let empty = HomeContent(heroes: [], rows: [], tonight: [])
 }

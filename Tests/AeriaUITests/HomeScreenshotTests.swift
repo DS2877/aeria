@@ -58,7 +58,8 @@ final class HomeScreenshotTests: XCTestCase {
         sleep(2)
 
         // Walk the sections down the rail (focus-driven: each one shows).
-        let sections = ["13-live-tv", "14-guide", "15-movies", "16-series"]
+        // Movies & Series mode: Movies, Series (no channels here).
+        let sections = ["15-movies", "16-series"]
         for name in sections {
             remote.press(.down)
             sleep(3)
@@ -128,7 +129,7 @@ final class HomeScreenshotTests: XCTestCase {
         let remote = XCUIRemote.shared
         remote.press(.left)          // into the rail, on Home (Search is above it)
         sleep(2)
-        for name in ["live-tv", "guide", "movies", "series", "favorites", "history"] {
+        for name in ["movies", "series", "favorites", "history"] {
             remote.press(.down)
             sleep(3)
             remote.press(.select)
@@ -200,6 +201,65 @@ final class HomeScreenshotTests: XCTestCase {
         remote.press(.down)
         sleep(2)
         snap("43-movies-quick-picks-and-grid")
+    }
+
+    /// The launch picker: TV Channels or Movies & Series. Pick TV, see its
+    /// Home, switch to Movies & Series from the rail, and Menu back out to
+    /// the picker.
+    func testModePickerAndTVHome() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AeriaScreenshots", "-AeriaModePicker"]
+        app.launch()
+        sleep(10)
+        snap("50-mode-picker")
+        noteFocus(app, "picker launch")
+
+        let remote = XCUIRemote.shared
+        remote.press(.left)          // TV Channels
+        sleep(1)
+        snap("51-mode-picker-tv")
+        remote.press(.select)
+        sleep(5)
+        snap("52-tv-home")
+        noteFocus(app, "tv home launch")
+        for name in ["53-tv-row-1", "54-tv-row-2", "55-tv-row-3", "56-tv-row-4"] {
+            remote.press(.down)
+            sleep(2)
+            snap(name)
+        }
+        for _ in 0..<4 { remote.press(.up) }
+        sleep(1)
+        remote.press(.left)          // into the rail, on Home
+        remote.press(.left)
+        sleep(2)
+        snap("57-tv-sidebar")
+        noteFocus(app, "tv rail")
+        remote.press(.menu)          // Menu on Home in the rail → the picker
+        sleep(3)
+        snap("58-back-to-picker")
+        noteFocus(app, "after menu on home")
+    }
+
+    /// TV mode's rail: Live TV, Guide, Favorites, History — each click enters it.
+    func testTVSidebarWalk() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AeriaScreenshots", "-AeriaMode", "tv"]
+        app.launch()
+        sleep(12)
+        let remote = XCUIRemote.shared
+        remote.press(.left)
+        sleep(2)
+        for name in ["live-tv", "guide", "favorites", "history"] {
+            remote.press(.down)
+            sleep(3)
+            remote.press(.select)
+            sleep(2)
+            snap("60-tv-click-\(name)")
+            noteFocus(app, "tv click \(name)")
+            remote.press(name == "guide" ? .menu : .left)
+            sleep(2)
+            noteFocus(app, "tv left after \(name)")
+        }
     }
 
     /// Menu on a detail screen goes back one step, not to the sidebar.

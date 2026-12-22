@@ -11,8 +11,13 @@ import SwiftUI
 struct SidebarShell: View {
     @Environment(AppEnvironment.self) private var env
 
+    /// TV or Movies & Series — each shell shows only its own sections.
+    let mode: AppMode
+
     enum Section: String, CaseIterable, Identifiable {
         case home, search, liveTV, guide, movies, series, favorites, history, settings
+        /// The rail button that switches to the other mode (not a screen).
+        case switchMode
         var id: String { rawValue }
 
         var title: String {
@@ -26,6 +31,7 @@ struct SidebarShell: View {
             case .favorites: return "Favorites"
             case .history: return "History"
             case .settings: return "Settings"
+            case .switchMode: return "Switch"
             }
         }
         var icon: String {
@@ -39,6 +45,7 @@ struct SidebarShell: View {
             case .favorites: return "heart.fill"
             case .history: return "clock.arrow.circlepath"
             case .settings: return "gearshape.fill"
+            case .switchMode: return "arrow.left.arrow.right"
             }
         }
     }
@@ -46,7 +53,13 @@ struct SidebarShell: View {
     /// Search sits *above* Home: the app opens on Home, ↑ reaches Search, ↓
     /// walks the sections — Search's keyboard no longer sits in the way of
     /// moving down the rail.
-    private static let primary: [Section] = [.search, .home, .liveTV, .guide, .movies, .series, .favorites, .history]
+    private static func primary(for mode: AppMode) -> [Section] {
+        switch mode {
+        case .tv:  return [.search, .home, .liveTV, .guide, .favorites, .history]
+        case .vod: return [.search, .home, .movies, .series, .favorites, .history]
+        }
+    }
+    private var primary: [Section] { Self.primary(for: mode) }
 
     /// Rail widths. The content keeps a permanent `collapsed`-wide gutter; when
     /// the rail expands it draws over the gutter *and* the content scales back
@@ -65,9 +78,9 @@ struct SidebarShell: View {
     @FocusState private var focusedItem: Section?
     /// Sections the user has opened at least once — kept mounted from then on.
     @State private var visited: Set<Section>
-    /// Section view models outlive the view tree, so revisiting a screen shows
-    /// what it already had instead of re-querying.
-    @State private var models = SectionModels()
+    /// Section view models outlive the view tree — and the mode switch (the
+    /// root owns them) — so revisiting a screen shows what it already had.
+    @Environment(SectionModels.self) private var models
     /// The content area's focus scope — clicking a rail item moves focus into
     /// it with `resetFocus`, rather than releasing focus and letting the
     /// focus engine pick (it picked the rail's top item, Home).
@@ -76,15 +89,19 @@ struct SidebarShell: View {
     /// focusing its entry element (`sectionEntryFocus`).
     @State private var diveToken = 0
 
-    private static let lastSectionKey = "sidebar.lastSection.v1"
+    private var lastSectionKey: String { Self.lastSectionKey(mode) }
+    private static func lastSectionKey(_ mode: AppMode) -> String { "sidebar.lastSection.v1.\(mode.rawValue)" }
 
-    init() {
+    init(mode: AppMode) {
+        self.mode = mode
         // Settings is a place you visit, not one you live in — relaunching into
-        // it feels like a glitch, so it falls back to Home.
-        let saved = UserDefaults.standard.string(forKey: Self.lastSectionKey)
+        // it feels like a glitch, so it falls back to Home. So does anything
+        // that isn't part of this mode.
+        let saved = UserDefaults.standard.string(forKey: Self.lastSectionKey(mode))
             .flatMap(Section.init(rawValue:))
         let restored: Section
-        if let saved, saved != .settings { restored = saved } else { restored = .home }
+        if let saved, saved != .settings, Self.primary(for: mode).contains(saved) { restored = saved }
+        else { restored = .home }
         _selection = State(initialValue: restored)
         _visited = State(initialValue: [restored])
     }
@@ -130,19 +147,29 @@ struct SidebarShell: View {
                 // alone so it backgrounds the app, per the HIG.
                 .environment(\.contentFocusScope, contentScope)
                 .environment(\.sectionDiveToken, diveToken)
-                .environment(\.returnToSidebar, selection != .home ? {
+                .environment(\.returnToSidebar, {
                     withAnimation(Self.railAnimation) { focusedItem = selection }
-                } : nil)
+                })
+                .environment(\.appMode, mode)
         }
         .background(Palette.canvas.ignoresSafeArea())
         .overlay(alignment: .leading) { rail }
-        .environment(models)
         .onChange(of: env.activeProvider?.id) { _, _ in
             // A different library — nothing the old models hold is valid.
             models.reset()
             visited = [selection]
         }
+        .task {
+            // Entering a mode on Home lands focus on its banner, not on a
+            // dimmed screen behind the menu. (Another restored section opens
+            // with focus on its rail item, as before.)
+            guard selection == .home else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            diveToken &+= 1
+        }
         .onChange(of: focusedItem) { old, item in
+            // The switch button isn't a screen — hovering it changes nothing.
+            if item == .switchMode { return }
             // Backstop for the default-focus rule above: arriving in the rail
             // from the content on any item but the current section snaps to
             // the current section instead of switching screens.
@@ -158,7 +185,7 @@ struct SidebarShell: View {
             }
         }
         .onChange(of: selection) { _, section in
-            UserDefaults.standard.set(section.rawValue, forKey: Self.lastSectionKey)
+            UserDefaults.standard.set(section.rawValue, forKey: lastSectionKey)
         }
         .onChange(of: env.pendingRoute) { _, route in
             // A Top Shelf deep link lands here — Home owns the nav stack that
@@ -179,7 +206,7 @@ struct SidebarShell: View {
                 .padding(.top, Metrics.space4)
                 .padding(.bottom, Metrics.space3)
 
-            ForEach(Self.primary) { item in
+            ForEach(primary) { item in
                 SidebarItem(section: item, isSelected: selection == item, expanded: railExpanded) {
                     select(item)
                 }
@@ -187,6 +214,13 @@ struct SidebarShell: View {
             }
 
             Spacer(minLength: 0)
+
+            // Switch to the other mode — TV Channels ⇄ Movies & Series.
+            SidebarItem(section: .switchMode, isSelected: false, expanded: railExpanded,
+                        titleOverride: mode.other.title, iconOverride: mode.other.symbol) {
+                select(.switchMode)
+            }
+            .focused($focusedItem, equals: .switchMode)
 
             SidebarItem(section: .settings, isSelected: selection == .settings, expanded: railExpanded) {
                 select(.settings)
@@ -201,14 +235,19 @@ struct SidebarShell: View {
         .animation(Self.railAnimation, value: railExpanded)
         .focusSection()
         // Menu in the rail on any section but Home goes Home first (the Apple
-        // TV app's behaviour); only Menu on Home leaves the app.
-        .onExitCommand(perform: selection != .home ? ({
-            withAnimation(Self.railAnimation) {
-                selection = .home
-                visited.insert(.home)
-                focusedItem = .home
+        // TV app's behaviour); Menu on Home goes back to the TV / Movies
+        // picker, and Menu there leaves the app.
+        .onExitCommand {
+            if selection != .home {
+                withAnimation(Self.railAnimation) {
+                    selection = .home
+                    visited.insert(.home)
+                    focusedItem = .home
+                }
+            } else {
+                env.showModePicker()
             }
-        } as () -> Void) : nil)
+        }
         // Entering the rail always lands on the section you're *in* — not on
         // whichever item happens to sit level with the focused card (tvOS's
         // geometric default). `.userInitiated` makes this apply on every
@@ -248,6 +287,10 @@ struct SidebarShell: View {
     }
 
     private func select(_ item: Section) {
+        if item == .switchMode {
+            env.enter(mode.other)
+            return
+        }
         selection = item
         visited.insert(item)
         // Clicking a rail item commits it and dives into the content (the
@@ -262,7 +305,7 @@ struct SidebarShell: View {
 
     private var content: some View {
         ZStack {
-            ForEach(Section.allCases) { section in
+            ForEach(primary + [.settings]) { section in
                 if shouldMount(section) {
                     sectionView(section)
                         .opacity(section == selection ? 1 : 0)
@@ -295,9 +338,23 @@ struct SidebarShell: View {
         case .movies:    VODBrowseView(kind: .movies)
         case .series:    VODBrowseView(kind: .series)
         case .favorites: FavoritesView()
-        case .history:   HistoryView()
+        case .history:   if mode == .tv { ChannelHistoryView() } else { HistoryView() }
         case .settings:  SettingsView()
+        case .switchMode: EmptyView()
         }
+    }
+}
+
+/// Which mode's shell a screen is in — Search, Favorites and History show
+/// only that mode's kind of content.
+private struct AppModeKey: EnvironmentKey {
+    static let defaultValue: AppMode = .vod
+}
+
+extension EnvironmentValues {
+    var appMode: AppMode {
+        get { self[AppModeKey.self] }
+        set { self[AppModeKey.self] = newValue }
     }
 }
 
@@ -446,16 +503,20 @@ private struct SidebarItem: View {
     let section: SidebarShell.Section
     let isSelected: Bool
     let expanded: Bool
+    var titleOverride: String? = nil
+    var iconOverride: String? = nil
     let action: () -> Void
+
+    private var title: String { titleOverride ?? section.title }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Metrics.space2) {
-                Image(systemName: section.icon)
+                Image(systemName: iconOverride ?? section.icon)
                     .font(.system(size: 25))
                     .frame(width: 44, height: 30)
                 if expanded {
-                    Text(section.title)
+                    Text(title)
                         .font(.dsBody)
                         .lineLimit(1)
                         .fixedSize()
@@ -468,7 +529,7 @@ private struct SidebarItem: View {
             .clipped()
         }
         .buttonStyle(SidebarButtonStyle(isSelected: isSelected, expanded: expanded))
-        .accessibilityLabel(section.title)
+        .accessibilityLabel(section == .switchMode ? "Switch to \(title)" : title)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

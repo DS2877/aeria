@@ -7,6 +7,7 @@ import SwiftUI
 struct SearchView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(SectionModels.self) private var models
+    @Environment(\.appMode) private var mode
     @State private var model: SearchViewModel?
     @State private var path: [AppRoute] = []
     /// A channel (or a programme on now) was clicked — it plays straight away.
@@ -14,14 +15,16 @@ struct SearchView: View {
 
     /// Shown on the empty screen — they double as a hint of what Search
     /// understands. Tapping one runs it.
-    private let examples = [
-        "Something scary with Swedish subtitles",
-        "A comedy under 2 hours",
-        "English series after 2018",
-        "Something like Game of Thrones",
-        "Kids' movies",
-        "Documentaries",
-    ]
+    private var examples: [String] {
+        switch mode {
+        case .vod:
+            return ["Something scary with Swedish subtitles", "A comedy under 2 hours",
+                    "English series after 2018", "Something like Game of Thrones",
+                    "Kids' movies", "Documentaries"]
+        case .tv:
+            return ["SVT1", "Rapport", "Allsvenskan", "Melodifestivalen", "Sport", "Nyheter"]
+        }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -29,7 +32,8 @@ struct SearchView: View {
                 if let model {
                     content(model)
                         .searchable(text: Binding(get: { model.query }, set: { model.query = $0 }),
-                                    prompt: "Titles, channels, programmes — or describe it")
+                                    prompt: mode == .tv ? "Channels and programmes"
+                                        : "Movies and series — or describe what you want")
                         // Recent searches as keyboard suggestions — one click
                         // re-runs one, the way the Apple TV app does it.
                         .searchSuggestions {
@@ -61,9 +65,9 @@ struct SearchView: View {
         .liveChannelPlayer($watching)
         // Shared, so coming back to Search still shows your last results.
         // Re-fetched when the store resets (provider switch).
-        .task(id: models.generation) { model = models.search(env) }
+        .task(id: models.generation) { model = models.search(env, mode: mode) }
         .task(id: env.catalogRevision) {
-            await models.search(env).loadTrending(ratings: await env.metadata.ratingsSnapshot(),
+            await models.search(env, mode: mode).loadTrending(ratings: await env.metadata.ratingsSnapshot(),
                                                   revision: env.catalogRevision)
         }
     }

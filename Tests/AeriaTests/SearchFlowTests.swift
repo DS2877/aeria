@@ -55,7 +55,7 @@ final class SearchFlowTests: XCTestCase {
         let repo = InMemoryCatalogRepository()
         await repo.load(Normalizer().normalize(MockCatalogData.rawCatalog()))
         let vm = SearchViewModel(repository: repo, engine: SearchEngine(),
-                                 ai: AIService(mode: .onDeviceOnly))
+                                 ai: AIService(mode: .onDeviceOnly), mode: .tv)
         vm.query = "svt1"
         await vm.liveSearch(vocabulary: .init())
         XCTAssertTrue(vm.channels.contains { $0.name == "SVT1" },
@@ -76,6 +76,20 @@ final class SearchFlowTests: XCTestCase {
         }
         let hits = await repo.searchProgrammes(text: event.title.lowercased(), limit: 20)
         XCTAssertTrue(hits.contains { $0.event.title == event.title })
+    }
+
+    /// Each mode searches its own half: TV finds channels, Movies & Series
+    /// never shows one.
+    @MainActor
+    func testSearchIsScopedToTheMode() async {
+        let repo = InMemoryCatalogRepository()
+        await repo.load(Normalizer().normalize(MockCatalogData.rawCatalog()))
+        let vod = SearchViewModel(repository: repo, engine: SearchEngine(),
+                                  ai: AIService(mode: .onDeviceOnly), mode: .vod)
+        vod.query = "svt1"
+        await vod.liveSearch(vocabulary: .init())
+        XCTAssertTrue(vod.channels.isEmpty)
+        XCTAssertTrue(vod.programmes.isEmpty)
     }
 
     func testProgrammeMatchIgnoresDiacriticsAndWordOrder() {

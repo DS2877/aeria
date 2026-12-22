@@ -19,12 +19,12 @@ import Observation
 @Observable
 public final class SectionModels {
 
-    private var homeModel: HomeViewModel?
+    private var homeModels: [AppMode: HomeViewModel] = [:]
     private var liveTVModel: LiveTVBrowseViewModel?
     private var moviesModel: VODBrowseViewModel?
     private var seriesModel: VODBrowseViewModel?
     private var guideModel: GuideViewModel?
-    private var searchModel: SearchViewModel?
+    private var searchModels: [AppMode: SearchViewModel] = [:]
 
     /// The `catalogRevision` each section's data was loaded at. Visiting a
     /// screen early in an import and coming back after it finished must not
@@ -51,21 +51,24 @@ public final class SectionModels {
     }
 
     public enum SectionKey: String {
-        case home, liveTV, movies, series, guide
+        case homeTV, homeVOD, liveTV, movies, series, guide
+
+        static func home(_ mode: AppMode) -> SectionKey { mode == .tv ? .homeTV : .homeVOD }
     }
 
-    func home(_ env: AppEnvironment) -> HomeViewModel {
-        if let homeModel { return homeModel }
+    func home(_ env: AppEnvironment, mode: AppMode) -> HomeViewModel {
+        if let existing = homeModels[mode] { return existing }
         let model = HomeViewModel(
             repository: env.repository,
             watchProgress: env.watchProgress,
             preferences: env.preferences,
             metadata: env.metadata,
             channelHistory: env.channelHistory,
-            favorites: env.favorites
+            favorites: env.favorites,
+            mode: mode
         )
         if let providerID = env.activeProvider?.id { model.restoreSnapshot(providerID: providerID) }
-        homeModel = model
+        homeModels[mode] = model
         return model
     }
 
@@ -109,10 +112,11 @@ public final class SectionModels {
         return model
     }
 
-    func search(_ env: AppEnvironment) -> SearchViewModel {
-        if let searchModel { return searchModel }
-        let model = SearchViewModel(repository: env.repository, engine: env.searchEngine, ai: env.aiService)
-        searchModel = model
+    func search(_ env: AppEnvironment, mode: AppMode) -> SearchViewModel {
+        if let existing = searchModels[mode] { return existing }
+        let model = SearchViewModel(repository: env.repository, engine: env.searchEngine,
+                                    ai: env.aiService, mode: mode)
+        searchModels[mode] = model
         return model
     }
 
@@ -121,15 +125,15 @@ public final class SectionModels {
     public func reset() {
         // No-op when there's nothing to drop, so the generation only moves when
         // views actually need to re-fetch their handles.
-        guard homeModel != nil || liveTVModel != nil || moviesModel != nil
-            || seriesModel != nil || guideModel != nil || searchModel != nil
+        guard !homeModels.isEmpty || liveTVModel != nil || moviesModel != nil
+            || seriesModel != nil || guideModel != nil || !searchModels.isEmpty
             || !loadedRevision.isEmpty else { return }
-        homeModel = nil
+        homeModels.removeAll()
         liveTVModel = nil
         moviesModel = nil
         seriesModel = nil
         guideModel = nil
-        searchModel = nil
+        searchModels.removeAll()
         loadedRevision.removeAll()
         generation += 1
     }

@@ -14,6 +14,9 @@ public final class HomeViewModel {
     private let metadata: MetadataService
     private let channelHistory: ChannelHistoryStore
     private let favorites: FavoritesStore
+    /// TV Home (channels only) or Movies & Series Home (no channels) — each
+    /// loads only its own half of the library.
+    public let mode: AppMode
 
     /// During a staged import the catalog + metadata revisions bump many times a
     /// second. Without coalescing, every bump spawns another full-catalog shaping
@@ -25,7 +28,9 @@ public final class HomeViewModel {
                 preferences: PreferencesStore,
                 metadata: MetadataService,
                 channelHistory: ChannelHistoryStore,
-                favorites: FavoritesStore) {
+                favorites: FavoritesStore,
+                mode: AppMode = .vod) {
+        self.mode = mode
         self.repository = repository
         self.watchProgress = watchProgress
         self.preferences = preferences
@@ -43,7 +48,7 @@ public final class HomeViewModel {
     @discardableResult
     public func restoreSnapshot(providerID: String) -> Bool {
         snapshotProviderID = providerID
-        guard content.isEmpty, let cached = HomeSnapshotStore.load(providerID: providerID) else { return false }
+        guard content.isEmpty, let cached = HomeSnapshotStore.load(providerID: providerID, mode: mode) else { return false }
         content = cached
         return true
     }
@@ -92,22 +97,27 @@ public final class HomeViewModel {
         static let topGenres = 5
         static let languageShelf = 24
         static let guideChannels = 60
+        /// TV Home: the line-up the rows draw from.
+        static let tvChannels = 150
     }
 
     private func performRebuild(now: Date) async {
         isBuilding = true
         defer { isBuilding = false }
+        if mode == .tv {
+            await performTVRebuild(now: now)
+            return
+        }
         // Timed so a "Home is slow" report can be pinned to a phase from the
         // device console (filter: subsystem com.aeriaplus.appletv, category app).
         let startedAt = Date()
 
         let prefs = preferences.preferences
         let progress = watchProgress.allEntries()
-        let recentChannelIDs = channelHistory.recent(limit: 16)
+        // Movies & Series Home: no channels at all — the TV Home has them.
+        let recentChannelIDs: [CatalogID] = []
         // Favourite movies / series, most recently hearted first — the "My List" row.
         let favoriteIDs = favorites.all().filter { $0.kind != .liveChannel }.map(\.itemID)
-        // Favourite channels — the "Your Channels" row.
-        let favoriteChannelIDs = favorites.all().filter { $0.kind == .liveChannel }.map(\.itemID)
 
         guard await repository.isReady() else {
             if content.isEmpty { content = .empty }
@@ -120,7 +130,7 @@ public final class HomeViewModel {
         // scrolling comes from here.
         let newestMovies = await repository.newestMovies(limit: Slice.fastMovies)
         let newestSeries = await repository.newestSeries(limit: Slice.fastSeries)
-        let liveNow = await repository.channels(in: nil, sort: .number, page: 0, pageSize: Slice.liveNow)
+        let liveNow: [Channel] = []
         guard !Task.isCancelled else { return }
 
         let resume = await repository.resumePoints(progress: progress, limit: 12)
@@ -130,18 +140,11 @@ public final class HomeViewModel {
         // and the series come back as shells (the cards only show a poster).
         let favMovies = await repository.movies(ids: favoriteIDs)
         let favSeries = await repository.seriesShells(ids: favoriteIDs)
-        let favChannelsByID = Dictionary(
-            (await repository.channels(ids: favoriteChannelIDs)).map { ($0.id, $0) },
-            uniquingKeysWith: { a, _ in a })
-        // In the order they were hearted, newest first.
-        let favChannels = favoriteChannelIDs.compactMap { favChannelsByID[$0] }
+        let favChannels: [Channel] = []
         guard !Task.isCancelled else { return }
 
         // Only the Live Now strip needs "on now" for the first paint.
-        let nowWindow = DateInterval(start: now.addingTimeInterval(-3600),
-                                     end: now.addingTimeInterval(6 * 3600))
-        let liveEPG = await repository.epgIndex(forEPGIDs: (liveNow + favChannels).compactMap(\.epgID),
-                                                in: nowWindow)
+        let liveEPG: EPGIndex = [:]
         guard !Task.isCancelled else { return }
 
         let fastCatalog = Catalog(channels: liveNow,
@@ -162,7 +165,7 @@ public final class HomeViewModel {
         // only ever adds rows.
         guard !Task.isCancelled else { return }
 
-        let guideChannels = await repository.guideChannels(limit: Slice.guideChannels)
+        let guideChannels: [Channel] = []
 
         let topGenres = await repository.topGenres(limit: Slice.topGenres)
         var genreMovies: [Movie] = []
@@ -204,7 +207,10 @@ public final class HomeViewModel {
         let channels = Self.uniqued(liveNow + favChannels + guideChannels)
 
         let fullWindow = DateInterval(start: now.addingTimeInterval(-3600), end: now.addingTimeInterval(18 * 3600))
-        let epg = await repository.epgIndex(forEPGIDs: channels.compactMap(\.epgID), in: fullWindow)
+        var epg: EPGIndex = [:]
+        if !channels.isEmpty {
+            epg = await repository.epgIndex(forEPGIDs: channels.compactMap(\.epgID), in: fullWindow)
+        }
         guard !Task.isCancelled else { return }
 
         let fullCatalog = Catalog(channels: channels, movies: allMovies, series: allSeries,
@@ -228,9 +234,132 @@ public final class HomeViewModel {
             lastSnapshotSave = Date()
             let toCache = shaped
             Task.detached(priority: .background) {
-                HomeSnapshotStore.save(toCache, providerID: providerID)
+                HomeSnapshotStore.save(toCache, providerID: providerID, mode: .vod)
             }
         }
+    }
+
+    // MARK: - TV Home
+
+    /// The TV Home: channels only. One pass — a few bounded channel queries and
+    /// one guide window — then shaped off the main actor.
+    private func performTVRebuild(now: Date) async {
+        let startedAt = Date()
+        guard await repository.isReady() else {
+            if content.isEmpty { content = .empty }
+            return
+        }
+        let recentIDs = channelHistory.recent(limit: 16)
+        let favoriteIDs = favorites.all().filter { $0.kind == .liveChannel }.map(\.itemID)
+
+        let forYou = await repository.channels(in: nil, sort: .number, page: 0, pageSize: Slice.tvChannels)
+        let favByID = Dictionary((await repository.channels(ids: favoriteIDs)).map { ($0.id, $0) },
+                                 uniquingKeysWith: { a, _ in a })
+        let recentByID = Dictionary((await repository.channels(ids: recentIDs)).map { ($0.id, $0) },
+                                    uniquingKeysWith: { a, _ in a })
+        let favoriteChannels = favoriteIDs.compactMap { favByID[$0] }
+        let recentChannels = recentIDs.compactMap { recentByID[$0] }
+        guard !Task.isCancelled else { return }
+
+        let all = Self.uniqued(recentChannels + favoriteChannels + forYou)
+        let window = DateInterval(start: now.addingTimeInterval(-3 * 3600), end: now.addingTimeInterval(18 * 3600))
+        let epg = await repository.epgIndex(forEPGIDs: all.compactMap(\.epgID), in: window)
+        guard !Task.isCancelled else { return }
+
+        let shaped = await Task.detached(priority: .userInitiated) {
+            HomeViewModel.makeTVContent(forYou: forYou, recent: recentChannels,
+                                        favorites: favoriteChannels, epg: epg, now: now)
+        }.value
+        guard !Task.isCancelled else { return }
+        content = shaped
+        AppLog.app.info("TV Home built in \(Int(Date().timeIntervalSince(startedAt) * 1000), privacy: .public) ms · \(shaped.rows.count, privacy: .public) rows")
+
+        if let providerID = snapshotProviderID,
+           Date().timeIntervalSince(lastSnapshotSave) > Self.snapshotInterval {
+            lastSnapshotSave = Date()
+            Task.detached(priority: .background) {
+                HomeSnapshotStore.save(shaped, providerID: providerID, mode: .tv)
+            }
+        }
+    }
+
+    /// Channel categories in the order a Swedish viewer reaches for them.
+    nonisolated static let tvCategoryOrder = ["Sports", "News", "Kids", "Movies", "Documentary",
+                                              "Entertainment", "Music", "Lifestyle"]
+
+    /// Shape the TV Home: a live banner, then your channels, then what's on by
+    /// kind of channel, then what starts soon.
+    nonisolated static func makeTVContent(forYou: [Channel], recent: [Channel], favorites: [Channel],
+                                          epg: EPGIndex, now: Date) -> HomeContent {
+        var rows: [HomeRow] = []
+        func cards(_ channels: [Channel], limit: Int = 24) -> [HomeCard] {
+            channels.prefix(limit).map { channelCard($0, epg: epg, now: now) }
+        }
+        func onNow(_ c: Channel) -> EPGEvent? {
+            c.epgID.flatMap { epg.nowPlaying(forChannel: $0, at: now) }
+        }
+
+        // Live banner: your recent channels first, then your hearted ones, then
+        // the top of the line-up — only channels with something on now.
+        var heroes: [LiveHeroItem] = []
+        var seen: Set<CatalogID> = []
+        for (channels, reason) in [(recent, "Recently watched"), (favorites, "Your channel"), (forYou, "Live now")] {
+            for c in channels where heroes.count < 5 && !seen.contains(c.id) {
+                guard let event = onNow(c), let epgID = c.epgID else { continue }
+                seen.insert(c.id)
+                let next = epg.events(forChannel: epgID,
+                                      in: DateInterval(start: event.stop, end: event.stop.addingTimeInterval(6 * 3600)))
+                    .first { $0.start >= event.stop.addingTimeInterval(-60) }
+                heroes.append(LiveHeroItem(channelID: c.id, channelName: c.name, logoURL: c.logoURL,
+                                           programTitle: event.title, programDescription: event.description,
+                                           start: event.start, stop: event.stop,
+                                           nextTitle: next?.title, nextStart: next?.start, reason: reason))
+            }
+        }
+
+        if !recent.isEmpty {
+            rows.append(HomeRow(id: "tv-recent", title: "Recently Watched", subtitle: nil, cards: cards(recent)))
+        }
+        if !favorites.isEmpty {
+            rows.append(HomeRow(id: "your-channels", title: "Your Channels", subtitle: nil, cards: cards(favorites)))
+        }
+        // Live now: the line-up, channels with a programme on first.
+        let live = forYou.filter { onNow($0) != nil }
+        rows.append(HomeRow(id: HomeRowKind.liveNow.rawValue, title: "Live Now", subtitle: nil,
+                            cards: cards(live.isEmpty ? forYou : live)))
+
+        // One row per kind of channel — Sports, News, Kids… — with what's on.
+        let byCategory = Dictionary(grouping: forYou, by: \.category)
+        let ordered = tvCategoryOrder.filter { byCategory[$0] != nil }
+            + byCategory.keys.filter { !tvCategoryOrder.contains($0) && $0 != "General" }
+                .sorted { (byCategory[$0]?.count ?? 0) > (byCategory[$1]?.count ?? 0) }
+        for category in ordered.prefix(6) {
+            guard let channels = byCategory[category], channels.count >= 3 else { continue }
+            rows.append(HomeRow(id: "tv-cat-\(category)", title: category, subtitle: "On now",
+                                cards: cards(channels, limit: 20)))
+        }
+
+        // Starting within the hour — tune in on time.
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        var soon: [(Date, HomeCard)] = []
+        for c in forYou {
+            guard let epgID = c.epgID else { continue }
+            let upcoming = epg.events(forChannel: epgID, in: DateInterval(start: now, end: now.addingTimeInterval(3600)))
+                .first { $0.start > now.addingTimeInterval(60) }
+            guard let event = upcoming else { continue }
+            soon.append((event.start, HomeCard(id: c.id, kind: .channel, title: c.name,
+                                               subtitle: "\(formatter.string(from: event.start)) · \(event.title)",
+                                               artworkURL: c.logoURL)))
+        }
+        if soon.count >= 3 {
+            rows.append(HomeRow(id: "tv-soon", title: "Starting Soon", subtitle: "Within the hour",
+                                cards: soon.sorted { $0.0 < $1.0 }.prefix(20).map(\.1)))
+        }
+
+        let tonight = buildTonight(channels: Array(uniqued(favorites + forYou).prefix(40)), epg: epg, now: now)
+        return HomeContent(heroes: [], rows: rows.filter { !$0.cards.isEmpty }, tonight: tonight,
+                           liveHeroes: heroes)
     }
 
     private var lastSnapshotSave = Date.distantPast
@@ -271,6 +400,8 @@ public final class HomeViewModel {
     /// than rebuilding from the store. Falls back to a full rebuild when
     /// nothing has been fetched yet.
     public func refreshRatings() async {
+        // TV Home has no ratings to re-shape.
+        guard mode == .vod else { return }
         // A rebuild already queued will read the new ratings itself.
         guard pendingRebuild == nil else { return }
         guard let inputs = lastInputs else {

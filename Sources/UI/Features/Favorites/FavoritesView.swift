@@ -2,6 +2,8 @@ import SwiftUI
 
 struct FavoritesView: View {
     @Environment(AppEnvironment.self) private var env
+    /// TV shows your channels; Movies & Series your films and shows.
+    @Environment(\.appMode) private var mode
     @State private var sections: [FavSection] = []
     @State private var path: [AppRoute] = []
     /// A favourite channel was clicked — it plays straight away.
@@ -34,7 +36,9 @@ struct FavoritesView: View {
                     EmptyStateView(
                         icon: "heart",
                         title: "No favorites yet",
-                        message: "Press the heart on any movie, series or channel and it'll show up here."
+                        message: mode == .tv
+                            ? "Long-press any channel and choose Add to Favorites — it'll show up here."
+                            : "Press the heart on any movie or series and it'll show up here."
                     )
                 } else {
                     ScrollView {
@@ -112,9 +116,9 @@ struct FavoritesView: View {
             items.sorted { (addedAt[id($0)] ?? .distantPast) > (addedAt[id($1)] ?? .distantPast) }
         }
 
-        let movieHits = await repo.movies(ids: ids)
-        let seriesHits = await repo.series(ids: ids)
-        let channelHits = await repo.channels(ids: ids)
+        let movieHits = mode == .vod ? await repo.movies(ids: ids) : []
+        let seriesHits = mode == .vod ? await repo.seriesShells(ids: ids) : []
+        let channelHits = mode == .tv ? await repo.channels(ids: ids) : []
 
         let movies = byRecency(movieHits, id: \.id).map { m in
             FavItem(id: m.id, title: m.title,

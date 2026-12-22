@@ -16,7 +16,8 @@ enum HomeSnapshotStore {
     /// Bump when `HomeContent`'s shape changes so old files are ignored.
     /// v2: `HomeCard.isNew`.
     /// v3: `HomeRow.style`.
-    private static let version = 3
+    /// v4: `HomeContent.liveHeroes`; one snapshot per mode (TV / Movies & Series).
+    private static let version = 4
 
     private struct Envelope: Codable {
         let version: Int
@@ -25,13 +26,13 @@ enum HomeSnapshotStore {
         let content: HomeContent
     }
 
-    private static var url: URL? {
+    private static func url(_ mode: AppMode) -> URL? {
         guard let base = try? FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         ) else { return nil }
         let directory = base.appendingPathComponent("AeriaCatalog", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("home-snapshot.json")
+        return directory.appendingPathComponent("home-snapshot-\(mode.rawValue).json")
     }
 
     /// A snapshot is a few hundred cards; anything larger is a bug, and reading
@@ -42,8 +43,8 @@ enum HomeSnapshotStore {
     ///
     /// Read synchronously on the main actor by design — it is the first frame,
     /// and a few milliseconds of `Data(contentsOf:)` beats a skeleton.
-    static func load(providerID: String) -> HomeContent? {
-        guard let url, let data = try? Data(contentsOf: url), data.count <= sizeLimit else { return nil }
+    static func load(providerID: String, mode: AppMode) -> HomeContent? {
+        guard let url = url(mode), let data = try? Data(contentsOf: url), data.count <= sizeLimit else { return nil }
         guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
               envelope.version == version,
               envelope.providerID == providerID,
@@ -52,8 +53,8 @@ enum HomeSnapshotStore {
         return envelope.content
     }
 
-    static func save(_ content: HomeContent, providerID: String) {
-        guard let url, !content.isEmpty else { return }
+    static func save(_ content: HomeContent, providerID: String, mode: AppMode) {
+        guard let url = url(mode), !content.isEmpty else { return }
         let envelope = Envelope(version: version, providerID: providerID,
                                 savedAt: Date(), content: content)
         guard let data = try? JSONEncoder().encode(envelope) else { return }
@@ -61,7 +62,8 @@ enum HomeSnapshotStore {
     }
 
     static func clear() {
-        guard let url else { return }
-        try? FileManager.default.removeItem(at: url)
+        for mode in AppMode.allCases {
+            if let url = url(mode) { try? FileManager.default.removeItem(at: url) }
+        }
     }
 }

@@ -9,7 +9,7 @@ final class SectionModelsTests: XCTestCase {
 
     func testUnvisitedSectionNeedsLoad() {
         let models = SectionModels()
-        XCTAssertTrue(models.needsLoad(.home, revision: 0))
+        XCTAssertTrue(models.needsLoad(.homeVOD, revision: 0))
         XCTAssertTrue(models.needsLoad(.movies, revision: 0))
     }
 
@@ -42,9 +42,9 @@ final class SectionModelsTests: XCTestCase {
         models.reset()
         XCTAssertEqual(models.generation, start)
 
-        models.markLoaded(.home, revision: 1)
+        models.markLoaded(.homeVOD, revision: 1)
         models.reset()
         XCTAssertEqual(models.generation, start + 1)
-        XCTAssertTrue(models.needsLoad(.home, revision: 1), "reset must clear load state too")
+        XCTAssertTrue(models.needsLoad(.homeVOD, revision: 1), "reset must clear load state too")
     }
 }

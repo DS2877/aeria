@@ -76,6 +76,29 @@ public final class AppEnvironment {
     /// Set when a deep link (Top Shelf) needs a detail screen shown over the app.
     public var pendingRoute: AppRoute?
 
+    /// TV or Movies & Series — `nil` shows the launch picker. Not restored at
+    /// launch on purpose: the picker is the app's front door (focus waits on
+    /// the mode used last, so it's one click).
+    public private(set) var appMode: AppMode?
+
+    private static let lastModeKey = "app.mode.v1"
+
+    /// The mode used last — the picker's default focus.
+    public var lastAppMode: AppMode {
+        UserDefaults.standard.string(forKey: Self.lastModeKey).flatMap(AppMode.init(rawValue:)) ?? .vod
+    }
+
+    /// Open TV or Movies & Series.
+    public func enter(_ mode: AppMode) {
+        UserDefaults.standard.set(mode.rawValue, forKey: Self.lastModeKey)
+        appMode = mode
+    }
+
+    /// Back to the launch picker (Menu on Home).
+    public func showModePicker() {
+        appMode = nil
+    }
+
     private var topShelfWriteTask: Task<Void, Never>?
 
     public var activeProvider: ProviderDescriptor? {
@@ -103,13 +126,21 @@ public final class AppEnvironment {
             providers.setActive(ProviderStore.demoID)
             preferences.completeOnboarding()
             // `-AeriaScreenshotSection guide` opens straight into a section
-            // (the shell restores the last one); default Home.
+            // (the shell restores the last one); default Home. The section
+            // picks the mode (guide / liveTV → TV, else Movies & Series);
+            // `-AeriaMode tv|vod` sets it outright, `-AeriaModePicker` stops
+            // on the launch picker.
             let args = ProcessInfo.processInfo.arguments
-            if let i = args.firstIndex(of: "-AeriaScreenshotSection"), i + 1 < args.count {
-                UserDefaults.standard.set(args[i + 1], forKey: "sidebar.lastSection.v1")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "sidebar.lastSection.v1")
+            let section: String? = args.firstIndex(of: "-AeriaScreenshotSection")
+                .flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+            var mode: AppMode = (section == "guide" || section == "liveTV") ? .tv : .vod
+            if let i = args.firstIndex(of: "-AeriaMode"), i + 1 < args.count,
+               let explicit = AppMode(rawValue: args[i + 1]) { mode = explicit }
+            for m in AppMode.allCases {
+                UserDefaults.standard.removeObject(forKey: "sidebar.lastSection.v1.\(m.rawValue)")
             }
+            if let section { UserDefaults.standard.set(section, forKey: "sidebar.lastSection.v1.\(mode.rawValue)") }
+            if !args.contains("-AeriaModePicker") { enter(mode) }
         }
         #endif
     }
@@ -136,6 +167,14 @@ public final class AppEnvironment {
         for (i, show) in series.enumerated() { ratings[show.id] = 8.4 - Double(i) * 0.2 }
         await metadata.debugSeedRatings(ratings)
         metadataRevision += 1
+        // A few watched and hearted channels, so the TV Home has its rows.
+        let channels = await repository.channels(in: nil, sort: .number, page: 0, pageSize: 6)
+        if channelHistory.recent(limit: 1).isEmpty {
+            for channel in channels.prefix(3).reversed() { channelHistory.record(channel.id) }
+        }
+        for channel in channels.dropFirst(3).prefix(2) where !favorites.isFavorite(channel.id) {
+            favorites.toggle(id: channel.id, kind: .liveChannel)
+        }
     }
     #endif
 

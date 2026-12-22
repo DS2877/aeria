@@ -11,6 +11,9 @@ struct RootView: View {
     /// Set only when the user clicks forward through a step. `nil` = derive from
     /// state.
     @State private var manualStage: Stage?
+    /// The screens' view models, shared by both modes' shells so switching
+    /// between TV and Movies & Series keeps what each had loaded.
+    @State private var models = SectionModels()
 
     private var stage: Stage {
         if let manualStage { return manualStage }
@@ -48,13 +51,31 @@ struct RootView: View {
                     .transition(.opacity)
 
             case .app:
-                SidebarShell()
-                    .transition(.opacity)
+                // TV and Movies & Series are separate shells: each with its own
+                // sidebar, Home and search. `.id` gives each a fresh shell.
+                if let mode = environment.appMode {
+                    SidebarShell(mode: mode)
+                        .id(mode)
+                        .environment(models)
+                        .transition(.opacity)
+                } else {
+                    ModePickerView()
+                        .transition(.opacity)
+                }
             }
         }
         .animation(.easeInOut(duration: 0.3), value: stage)
+        .animation(.easeInOut(duration: 0.3), value: environment.appMode)
         .onChange(of: environment.needsProviderSetup) { _, needs in
             if needs { manualStage = nil }
+        }
+        // A Top Shelf deep link opens in the mode it belongs to.
+        .onChange(of: environment.pendingRoute) { _, route in
+            guard let route else { return }
+            switch route {
+            case .channel: if environment.appMode != .tv { environment.enter(.tv) }
+            case .movie, .series, .genre: if environment.appMode != .vod { environment.enter(.vod) }
+            }
         }
     }
 

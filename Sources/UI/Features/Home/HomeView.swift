@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(SectionModels.self) private var models
+    @Environment(\.appMode) private var mode
     /// A handle on the shared model — the store owns it, so leaving and
     /// returning to Home doesn't rebuild the screen.
     @State private var model: HomeViewModel?
@@ -18,7 +19,7 @@ struct HomeView: View {
                 // A restored snapshot outranks the load state: if we have real
                 // content to show, show it — even while the library is still
                 // loading behind it.
-                if let model, !model.content.rows.isEmpty {
+                if let model, !model.content.rows.isEmpty || !model.content.liveHeroes.isEmpty {
                     readyView(model: model)
                 } else if case .failed(let error) = environment.loadState {
                     ErrorStateView(error: error, onRetry: {
@@ -59,17 +60,17 @@ struct HomeView: View {
         // generation so a provider switch (which discards every model)
         // re-fetches the handle instead of holding the old one.
         .task(id: models.generation) {
-            let shared = models.home(environment)
+            let shared = models.home(environment, mode: mode)
             model = shared
             if !shared.content.rows.isEmpty { prefetchArtwork(shared) }
         }
         .task(id: environment.loadState) {
             guard case .ready = environment.loadState else { return }
-            let shared = models.home(environment)
+            let shared = models.home(environment, mode: mode)
             model = shared
             // Only rebuild if this screen hasn't been built against the catalog
             // as it stands now — coming back to Home is otherwise free.
-            guard models.needsLoad(.home, revision: environment.catalogRevision) else {
+            guard models.needsLoad(.home(mode), revision: environment.catalogRevision) else {
                 consumePendingRoute()
                 return
             }
@@ -79,7 +80,7 @@ struct HomeView: View {
             // mid-build cancels this task; marking up front would have left the
             // screen half-built and never retried.
             guard !Task.isCancelled else { return }
-            models.markLoaded(.home, revision: revision)
+            models.markLoaded(.home(mode), revision: revision)
             prefetchArtwork(shared)
             consumePendingRoute()
         }
@@ -105,7 +106,7 @@ struct HomeView: View {
             Task { await model?.rebuild() }
         }
         .onChange(of: environment.catalogRevision) { _, revision in
-            models.markLoaded(.home, revision: revision)
+            models.markLoaded(.home(mode), revision: revision)
             Task {
                 await model?.rebuild()
                 if let model { prefetchArtwork(model) }
@@ -188,7 +189,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private func readyView(model: HomeViewModel) -> some View {
-        if model.content.rows.isEmpty {
+        if model.content.rows.isEmpty && model.content.liveHeroes.isEmpty {
             EmptyStateView(
                 icon: "tv",
                 title: "Nothing to show yet",
@@ -197,7 +198,14 @@ struct HomeView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !model.content.heroes.isEmpty {
+                    if !model.content.liveHeroes.isEmpty {
+                        // TV Home: what's on now on your channels.
+                        LiveHeroBanner(items: model.content.liveHeroes,
+                                       onWatch: { watching = $0 },
+                                       onGuide: { path.append(.channel($0)) })
+                            .padding(.bottom, -LiveHeroBanner.shelfOverlap)
+                            .focusSection()
+                    } else if !model.content.heroes.isEmpty {
                         // The first shelf rides up into the hero's fade — a
                         // peek that says "there's more below" without a scroll.
                         HeroBanner(heroes: model.content.heroes) { navigate($0) }
@@ -208,7 +216,9 @@ struct HomeView: View {
                     LazyVStack(alignment: .leading, spacing: Metrics.shelfSpacing) {
                         // Your own shows come first: Tonight sits just under
                         // Continue Watching when there is one, else on top.
-                        let tonightAfterResume = model.content.rows.first?.id == HomeRowKind.continueWatching.rawValue
+                        let firstRowID = model.content.rows.first?.id
+                        let tonightAfterResume = firstRowID == HomeRowKind.continueWatching.rawValue
+                            || firstRowID == "tv-recent"
                         if !model.content.tonight.isEmpty, !tonightAfterResume {
                             TonightRail(items: model.content.tonight, onSelect: selectTonight)
                         }
@@ -218,7 +228,7 @@ struct HomeView: View {
                                   headerRoute: Self.genre(for: row).map { AppRoute.genre($0) }) { card in
                                 cardView(card, in: row)
                             }
-                            if tonightAfterResume, row.id == HomeRowKind.continueWatching.rawValue,
+                            if tonightAfterResume, row.id == firstRowID,
                                !model.content.tonight.isEmpty {
                                 TonightRail(items: model.content.tonight, onSelect: selectTonight)
                             }

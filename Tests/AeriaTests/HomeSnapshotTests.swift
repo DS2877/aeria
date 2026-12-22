@@ -33,8 +33,8 @@ final class HomeSnapshotTests: XCTestCase {
     }
 
     func testRoundTripsEveryField() throws {
-        HomeSnapshotStore.save(sample, providerID: "p1")
-        let loaded = try XCTUnwrap(HomeSnapshotStore.load(providerID: "p1"))
+        HomeSnapshotStore.save(sample, providerID: "p1", mode: .vod)
+        let loaded = try XCTUnwrap(HomeSnapshotStore.load(providerID: "p1", mode: .vod))
 
         XCTAssertEqual(loaded.heroes.first?.title, "Hero One")
         XCTAssertEqual(loaded.rows.count, 2)
@@ -46,19 +46,19 @@ final class HomeSnapshotTests: XCTestCase {
     }
 
     func testRefusesAnotherProvidersScreen() {
-        HomeSnapshotStore.save(sample, providerID: "p1")
-        XCTAssertNil(HomeSnapshotStore.load(providerID: "p2"))
+        HomeSnapshotStore.save(sample, providerID: "p1", mode: .vod)
+        XCTAssertNil(HomeSnapshotStore.load(providerID: "p2", mode: .vod))
     }
 
     func testDoesNotPersistAnEmptyScreen() {
-        HomeSnapshotStore.save(.empty, providerID: "p1")
-        XCTAssertNil(HomeSnapshotStore.load(providerID: "p1"))
+        HomeSnapshotStore.save(.empty, providerID: "p1", mode: .vod)
+        XCTAssertNil(HomeSnapshotStore.load(providerID: "p1", mode: .vod))
     }
 
     func testClearRemovesIt() {
-        HomeSnapshotStore.save(sample, providerID: "p1")
+        HomeSnapshotStore.save(sample, providerID: "p1", mode: .vod)
         HomeSnapshotStore.clear()
-        XCTAssertNil(HomeSnapshotStore.load(providerID: "p1"))
+        XCTAssertNil(HomeSnapshotStore.load(providerID: "p1", mode: .vod))
     }
 
     func testEmptyContentIsReportedEmpty() {
