@@ -1534,7 +1534,11 @@ public final class CatalogDatabase: @unchecked Sendable {
         let gen = Int64(generation)
         var tables: [String] = []
         if parts.contains(.channels) { tables.append("channel") }
-        if parts.contains(.vod) { tables += ["movie", "series", "episode"] }
+        // Episodes aren't pruned by generation: most providers only list them
+        // when a show is opened (stored on demand, outside any import), and
+        // dropping them on every refresh lost the episode → show link that
+        // History, For You and Surprise Me rely on. Orphans go below.
+        if parts.contains(.vod) { tables += ["movie", "series"] }
         if parts.contains(.guide) { tables.append("epg_event") }
         try await write { conn -> Void in
             try conn.transaction { () -> Void in
@@ -1543,6 +1547,9 @@ public final class CatalogDatabase: @unchecked Sendable {
                 }
                 _ = try conn.run("DELETE FROM movie_genre WHERE movie_id NOT IN (SELECT id FROM movie)")
                 _ = try conn.run("DELETE FROM series_genre WHERE series_id NOT IN (SELECT id FROM series)")
+                if parts.contains(.vod) {
+                    _ = try conn.run("DELETE FROM episode WHERE series_id NOT IN (SELECT id FROM series)")
+                }
             }
         }
         try await setMeta(MetaKey.importGeneration, String(generation))

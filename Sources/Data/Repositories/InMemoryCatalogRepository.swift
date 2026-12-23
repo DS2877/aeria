@@ -312,6 +312,13 @@ public actor InMemoryCatalogRepository: CatalogQuerying {
 
     public func musicCount(series: Bool) -> Int { 0 }
 
+    public func seriesIDs(forEpisodes ids: [CatalogID]) -> [CatalogID] {
+        let wanted = Set(ids)
+        return catalog.series.filter { s in
+            s.seasons.contains { $0.episodes.contains { wanted.contains($0.id) } }
+        }.map(\.id)
+    }
+
     public func searchChannels(text: String, limit: Int) -> [Channel] {
         let tokens = text.foldedForSearch().split(separator: " ")
         guard !tokens.isEmpty else { return [] }

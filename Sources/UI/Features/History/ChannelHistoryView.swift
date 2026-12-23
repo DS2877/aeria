@@ -69,7 +69,7 @@ struct ChannelHistoryView: View {
         }
         // A channel watched anywhere (here, Home, Live TV, the Guide) moves to
         // the top; the library landing fills a first, empty visit.
-        .task(id: "\(env.channelHistoryRevision)-\(env.catalogRevision)-\(watching == nil)") {
+        .task(id: "\(env.channelHistoryRevision)-\(env.catalogRevision)-\(env.clockRevision)-\(watching == nil)") {
             if watching == nil { await reload() }
         }
     }

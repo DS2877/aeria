@@ -43,6 +43,12 @@ struct PlayerScreen: View {
     /// resolves after it is dropped.
     @State private var pendingZapID: CatalogID?
 
+    /// Channel up/down for the VLC engine (nil when there's nothing to zap to).
+    private var vlcZap: (@MainActor (Int) -> Void)? {
+        guard canZap else { return nil }
+        return { offset in zap(offset: offset) }
+    }
+
     private var canZap: Bool {
         (currentLineup?.channels.count ?? 0) > 1 && makePlayback != nil
             && currentLineup?.currentIndex != nil
@@ -57,7 +63,7 @@ struct PlayerScreen: View {
                                 preferredSubtitle: preferredSubtitle,
                                 onProgress: onProgress,
                                 onFinished: { [finished = playing] in handleFinished(finished) },
-                                onZap: canZap ? { zap(offset: $0) } : nil)
+                                onZap: vlcZap)
                     .id(playing.id)
             case .system:
                 systemBody

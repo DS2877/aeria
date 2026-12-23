@@ -93,7 +93,11 @@ public actor CatalogWriter {
             // The full guide supersedes the preview — but only where it
             // actually has programmes (a failed XMLTV keeps the preview).
             if !raw.isEmpty, !previewEPGIDs.isEmpty {
-                let covered = Set(raw.map(\.channelID)).intersection(previewEPGIDs)
+                // Only channels the full guide has *current* programmes for —
+                // a stale feed must not blank a good now/next preview.
+                let window = EPGWindow.current()
+                let covered = Set(raw.filter { $0.stop > window.start && $0.start < window.end }.map(\.channelID))
+                    .intersection(previewEPGIDs)
                 try await database.deleteEPG(channelEPGIDs: Array(covered), generation: generation)
             }
             try await ingestGuide(raw)

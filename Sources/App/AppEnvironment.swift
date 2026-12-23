@@ -594,10 +594,8 @@ public final class AppEnvironment {
         let movieIDs = Array(Set(watched.filter { $0.kind == .movie }.map(\.itemID)
                                  + favs.filter { $0.kind == .movie }.map(\.itemID)))
         // Series progress is stored per episode: map each back to its show.
-        var watchedShows: [CatalogID] = []
-        for entry in watched.prefix(60) where entry.kind == .series {
-            if let episode = await repository.episode(id: entry.itemID) { watchedShows.append(episode.seriesID) }
-        }
+        let watchedShows = await repository.seriesIDs(
+            forEpisodes: watched.prefix(60).filter { $0.kind == .series }.map(\.itemID))
         let seriesIDs = Array(Set(watchedShows + favs.filter { $0.kind == .series }.map(\.itemID)))
         var counts: [Genre: Int] = [:]
         if !movieIDs.isEmpty {

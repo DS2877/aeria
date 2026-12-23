@@ -204,6 +204,7 @@ public final class LiveTVBrowseViewModel {
 
 struct LiveTVBrowseView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.isEnabled) private var isEnabled
     @Environment(SectionModels.self) private var models
     @State private var model: LiveTVBrowseViewModel?
     @State private var path: [AppRoute] = []
@@ -239,6 +240,13 @@ struct LiveTVBrowseView: View {
         .onChange(of: env.catalogRevision) { _, revision in
             models.markLoaded(.liveTV, revision: revision)
             model?.scheduleReload()
+        }
+        // Back after a while away: what's on has moved on.
+        .onChange(of: env.clockRevision) { _, _ in model?.scheduleReload() }
+        // Your regulars changed (watched or cleared): re-rank — but not under
+        // you while this is the screen on show; it applies next time.
+        .onChange(of: env.channelHistoryRevision) { _, _ in
+            if !isEnabled { model?.scheduleReload() }
         }
         // Hearting / un-hearting a channel shows at once in the Favorites view.
         .onChange(of: env.favorites.revision) { _, _ in

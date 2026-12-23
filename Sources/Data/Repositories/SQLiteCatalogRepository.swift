@@ -328,6 +328,11 @@ public actor SQLiteCatalogRepository: CatalogQuerying {
         }
     }
 
+    public func seriesIDs(forEpisodes ids: [CatalogID]) async -> [CatalogID] {
+        guard !ids.isEmpty else { return [] }
+        return await read([]) { try await database.episodesByID(ids).map(\.seriesID) }
+    }
+
     public func searchChannels(text: String, limit: Int) async -> [Channel] {
         await read([]) { try await database.channelCandidates(text: text, scope, limit: limit) }
     }

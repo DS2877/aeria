@@ -144,11 +144,8 @@ public final class VODBrowseViewModel {
     /// The series you've started — progress is stored per episode, so each
     /// watched episode is mapped back to its show (bounded).
     private func startedSeries() async -> Set<CatalogID> {
-        var shows: Set<CatalogID> = []
-        for entry in watchProgress.history(limit: 120) where entry.kind == .series {
-            if let episode = await repository.episode(id: entry.itemID) { shows.insert(episode.seriesID) }
-        }
-        return shows
+        Set(await repository.seriesIDs(
+            forEpisodes: watchProgress.history(limit: 120).filter { $0.kind == .series }.map(\.itemID)))
     }
 
     /// The name of what's shown when it's one category ("Netflix", "Horror").

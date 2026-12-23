@@ -109,6 +109,8 @@ public protocol CatalogQuerying: Sendable {
     /// TV search: channels whose name or kind matches every word, name
     /// matches first, then your regulars.
     func searchChannels(text: String, limit: Int) async -> [Channel]
+    /// The shows these episodes belong to, in one lookup.
+    func seriesIDs(forEpisodes ids: [CatalogID]) async -> [CatalogID]
     /// TV-guide programmes whose title matches `text`, on now or later today.
     func searchProgrammes(text: String, limit: Int) async -> [ProgrammeHit]
     /// The library-derived vocabulary a query parser resolves against.
