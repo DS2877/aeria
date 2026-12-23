@@ -35,10 +35,16 @@ struct ChannelDetailView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 now = Date()
+                // Left open for hours: fetch the next stretch of the schedule.
+                if let last = schedule.last, last.stop < now.addingTimeInterval(2 * 3600) {
+                    await loadSchedule()
+                }
             }
         }
+        // The guide may still be importing when this opens — pick it up as it
+        // lands (and the channel itself, for a deep link).
         .onChange(of: env.catalogRevision) { _, _ in
-            if channel == nil { Task { await load() } }
+            Task { if channel == nil { await load() } else { await loadSchedule() } }
         }
         .fullScreenCover(item: $playback) { item in
             PlayerScreen(
@@ -77,15 +83,22 @@ struct ChannelDetailView: View {
 
     private func load() async {
         channel = await env.repository.channel(id: channelID)
-        if let epgID = channel?.epgID {
-            let window = DateInterval(start: Date().addingTimeInterval(-3600),
-                                      end: Date().addingTimeInterval(12 * 3600))
-            schedule = await env.repository.epgEvents(forEPGID: epgID, in: window)
-        }
+        await loadSchedule()
         if lineup.isEmpty {
             // "For you" order — enough for zapping through nearby channels.
             lineup = await env.repository.channels(in: nil, sort: .number, page: 0, pageSize: 3000)
         }
+        // A channel further down a big line-up still zaps from where it is.
+        if let channel, !lineup.contains(where: { $0.id == channel.id }) {
+            lineup.insert(channel, at: 0)
+        }
+    }
+
+    private func loadSchedule() async {
+        guard let epgID = channel?.epgID else { return }
+        let window = DateInterval(start: Date().addingTimeInterval(-3600),
+                                  end: Date().addingTimeInterval(12 * 3600))
+        schedule = await env.repository.epgEvents(forEPGID: epgID, in: window)
     }
 
     private var liveEvent: EPGEvent? { schedule.first { $0.isLive(at: now) } }

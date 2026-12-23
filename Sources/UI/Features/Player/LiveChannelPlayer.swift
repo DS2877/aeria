@@ -22,6 +22,11 @@ struct LiveChannelPlayerModifier: ViewModifier {
                     if lineup.isEmpty {
                         lineup = await env.repository.channels(in: nil, sort: .number, page: 0, pageSize: 3000)
                     }
+                    // A channel beyond the first 3,000 (big providers) joins the
+                    // line-up so channel up/down work from it.
+                    if !lineup.contains(where: { $0.id == id }), let channel = await env.repository.channel(id: id) {
+                        lineup.insert(channel, at: 0)
+                    }
                     playback = await env.playback(forChannel: id)
                     if playback == nil { channelID = nil }
                 }
