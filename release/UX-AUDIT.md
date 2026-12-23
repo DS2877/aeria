@@ -113,3 +113,42 @@ för att börja titta. Appen förblir på engelska (beslut). Övrigt
 | F10 | `attributesOfItem` (required-reason file-timestamp API) without a privacy-manifest reason. | Review risk | Fixed: `.fileSizeKey` |
 | F11 | Picker cards gave no sense of what's inside. | Polish | Fixed: "20 channels", "27 movies · 4 series" |
 | F12 | Stale hand-over / sprint / Mac-setup docs, an outdated submission guide and listing. | Housekeeping | Removed / rewritten |
+
+## Perfection pass (night of 2026-12-23)
+
+Method: a **navigation audit** UI test (`Tests/AeriaUITests/NavigationAuditTests.swift`)
+walks every everyday path in both modes and records what holds focus after each
+press; plus five **code reviews** covering the whole app (recent changes, player
+& guide & Live TV, Home/detail/navigation/search, setup/settings/app/import,
+data layer). Every finding was fixed; CI green before shipping.
+
+Navigation audit result: after Back, focus returns to exactly the card or button
+you came from in every flow (Home → player/detail → back, grid → detail →
+related → back, series → episode → back, search → result → back, TV Home /
+Live TV → channel → back, the mode switch, Settings).
+
+Fixed (≈55 findings), grouped:
+
+- **Navigation & focus** — Top Shelf links open on Home in the right mode with
+  focus in the page; category opening focuses its first title on load; lists
+  no longer reload under you (watching a channel, channel-only refreshes,
+  returning to the app); Live TV paging can't skip/double pages.
+- **Player** — zapping across engines (HLS ⇄ raw TS) and from VLC; the Channels
+  panel / VLC options no longer stop playback; quick presses step one channel
+  each; Retry resumes where it failed with the preferred tracks; a dropped VLC
+  stream is an error, not "watched"; dead channels offer Previous/Next.
+- **Freshness** — TV Home, the live banner, Live TV, channel pages and History
+  update with time and as the guide lands; the guide preview never doubles or
+  blanks programmes.
+- **Correctness** — TV search finds channels by name or kind; film search never
+  empties; musicals stay films; series watching counts for For You / Surprise
+  Me / Because You Watched; resume follows your latest episode; Specials sort
+  last; Tonight unique; category artwork respects filters; duplicate channels
+  only merge within a country.
+- **Provider robustness** — lenient `get_series_info` (episodes object or
+  array, `"info": []`), "+" in passwords, stricter category probing, guide-only
+  refresh filtered, runtime 0 = unknown, episodes survive refreshes, "regulars"
+  ranking survives channel refreshes.
+- **TMDB** — titles must actually match (no unrelated or adult artwork), year
+  fallback, a real request throttle.
+- **Visual** — channel schedule times never wrap.
