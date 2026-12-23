@@ -17,7 +17,10 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: macos-26
+    # Intel macOS runners: GitHub's arm64 macOS pool is capacity-constrained
+    # and was dropping queued jobs ("not acquired by Runner … after multiple
+    # attempts"). The newest installed Xcode is picked below either way.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
