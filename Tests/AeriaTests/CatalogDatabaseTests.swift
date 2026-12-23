@@ -87,6 +87,20 @@ final class CatalogDatabaseTests: XCTestCase {
         XCTAssertEqual(page0.first?.title, "Title 1")
     }
 
+    // MARK: - Duplicate channels
+
+    func testDuplicateChannelsShowOnceInTheBestQuality() async throws {
+        func c(_ id: String, _ quality: VideoQuality, num: Int) -> Channel {
+            Channel(id: .init(rawValue: id), name: "Nova", category: "General", countryCode: "SE",
+                    quality: quality, streamURL: stream, sortIndex: num)
+        }
+        try await database.insertChannels([c("sd", .sd, num: 1), c("fhd", .fhd, num: 3), c("hd", .hd, num: 2),
+                                           channel("other", "Aurora 1", country: "SE", num: 4)],
+                                          homeRegions: ["SE"])
+        let page = try await database.channels(category: nil, sort: .number, .unfiltered, page: 0, pageSize: 10)
+        XCTAssertEqual(page.map(\.id.rawValue).sorted(), ["fhd", "other"])
+    }
+
     // MARK: - For You
 
     func testForYouRanksYourLanguageAndGenresFirst() async throws {

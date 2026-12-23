@@ -6,6 +6,8 @@ import SwiftUI
 struct ModePickerView: View {
     @Environment(AppEnvironment.self) private var env
     @FocusState private var focused: AppMode?
+    /// "140 channels" / "2,431 movies · 312 series" under each card.
+    @State private var summary: [AppMode: String] = [:]
 
     var body: some View {
         ZStack {
@@ -19,7 +21,7 @@ struct ModePickerView: View {
                 }
                 HStack(spacing: Metrics.space5) {
                     ForEach(AppMode.allCases) { mode in
-                        ModeCard(mode: mode, isFocused: focused == mode) {
+                        ModeCard(mode: mode, isFocused: focused == mode, summary: summary[mode]) {
                             env.enter(mode)
                         }
                         .focused($focused, equals: mode)
@@ -35,12 +37,28 @@ struct ModePickerView: View {
             }
         }
         .defaultFocus($focused, env.lastAppMode)
+        .task(id: env.catalogRevision) { await loadSummary() }
         .task {
             // Land on the mode used last, even when the engine already placed
             // focus before this view settled.
             try? await Task.sleep(for: .milliseconds(150))
             if focused == nil { focused = env.lastAppMode }
         }
+    }
+
+    private func loadSummary() async {
+        let channels = await env.repository.channelsCount(in: nil)
+        let movies = await env.repository.moviesCount(filter: CatalogFilter())
+        let series = await env.repository.seriesCount(filter: CatalogFilter())
+        func n(_ count: Int, _ noun: String) -> String? {
+            count > 0 ? "\(count.formatted()) \(noun)\(count == 1 ? "" : "s")" : nil
+        }
+        var out: [AppMode: String] = [:]
+        out[.tv] = n(channels, "channel")
+        let vod = [n(movies, "movie"), n(series, "series")].compactMap { $0 }
+            .map { $0.replacingOccurrences(of: "seriess", with: "series") }
+        if !vod.isEmpty { out[.vod] = vod.joined(separator: " · ") }
+        summary = out
     }
 
     private var background: some View {
@@ -58,6 +76,7 @@ struct ModePickerView: View {
 private struct ModeCard: View {
     let mode: AppMode
     let isFocused: Bool
+    let summary: String?
     let action: () -> Void
 
     static let size = CGSize(width: 620, height: 400)
@@ -78,6 +97,12 @@ private struct ModeCard: View {
                     Text(mode.tagline)
                         .font(.dsBody)
                         .foregroundStyle(.white.opacity(0.8))
+                    if let summary {
+                        Text(summary)
+                            .font(.dsCaption.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.65))
+                            .padding(.top, 2)
+                    }
                 }
                 .padding(Metrics.space5)
             }
@@ -86,7 +111,7 @@ private struct ModeCard: View {
         }
         .buttonStyle(.card)
         .accessibilityLabel(mode.title)
-        .accessibilityHint(mode.tagline)
+        .accessibilityHint([mode.tagline, summary].compactMap { $0 }.joined(separator: ". "))
     }
 
     private var gradient: [Color] {

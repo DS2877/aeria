@@ -32,6 +32,14 @@ jobs:
       - name: Generate project (same script as Xcode Cloud)
         run: sh ci_scripts/ci_post_clone.sh
 
+      # Optional: with a TMDB_READ_TOKEN repository secret the screenshots show
+      # real posters and ratings (the same step Xcode Cloud runs). Without it
+      # the token stays empty, as before.
+      - name: TMDB token (optional)
+        env:
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+        run: sh ci_scripts/ci_pre_xcodebuild.sh
+
       - name: Pick an Apple TV simulator
         id: sim
         run: |

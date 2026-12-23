@@ -99,6 +99,21 @@ public final class AppEnvironment {
         appMode = nil
     }
 
+    private static let launchModeKey = "app.launchMode.v1"
+
+    /// What opens at launch: `nil` asks every time (the picker), otherwise
+    /// straight into that mode. Settings → Start Up.
+    public var launchMode: AppMode? {
+        get { UserDefaults.standard.string(forKey: Self.launchModeKey).flatMap(AppMode.init(rawValue:)) }
+        set {
+            if let newValue { UserDefaults.standard.set(newValue.rawValue, forKey: Self.launchModeKey) }
+            else { UserDefaults.standard.removeObject(forKey: Self.launchModeKey) }
+            launchModeRevision &+= 1
+        }
+    }
+    /// Lets Settings redraw when the start-up choice changes.
+    public private(set) var launchModeRevision = 0
+
     private var topShelfWriteTask: Task<Void, Never>?
 
     public var activeProvider: ProviderDescriptor? {
@@ -120,6 +135,10 @@ public final class AppEnvironment {
         self.preferences = PreferencesStore()
         self.parental = ParentalControlsStore()
         self.normalizer = Normalizer()
+        // Settings → Start Up: skip the picker and open the chosen mode.
+        if let start = UserDefaults.standard.string(forKey: Self.launchModeKey).flatMap(AppMode.init(rawValue:)) {
+            appMode = start
+        }
         #if DEBUG
         if Self.isScreenshotRun {
             // Straight into the demo library on Home, past onboarding.

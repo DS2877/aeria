@@ -890,7 +890,7 @@ public final class CatalogDatabase: @unchecked Sendable {
 
     public func guideChannels(limit: Int, _ scope: Scope) async throws -> [Channel] {
         try await read { conn in
-            var clauses = [Self.scopeClause(scope, vod: false).0]
+            var clauses = [Self.scopeClause(scope, vod: false).0, Self.bestOfDuplicates]
             var params: [SQLiteValue] = []
             Self.appendChannelCountry(to: &clauses, params: &params, scope: scope)
             clauses.append("epg_id IS NOT NULL AND epg_id <> ''")
@@ -928,7 +928,7 @@ public final class CatalogDatabase: @unchecked Sendable {
         try await read { conn in
             let (clause, params) = Self.scopeClause(scope, vod: false)
             // Every word, any order; within the viewer's channel scope.
-            var clauses = [clause]
+            var clauses = [clause, Self.bestOfDuplicates]
             var allParams = params
             Self.appendChannelCountry(to: &clauses, params: &allParams, scope: scope)
             for token in text.foldedForSearch().split(separator: " ") where !token.isEmpty {
@@ -1142,9 +1142,23 @@ public final class CatalogDatabase: @unchecked Sendable {
         return (clauses.joined(separator: " AND "), params)
     }
 
+    /// One tile per channel: providers list the same channel several times
+    /// ("TV4 HD", "SE | TV4 FHD", "TV4 SD"). A row is hidden when a twin with
+    /// the same cleaned name is better — Full HD first (the steadiest live
+    /// feed), then HD, 4K, SD — or equally good and listed first.
+    static let bestOfDuplicates: String = {
+        func rank(_ t: String) -> String {
+            "(CASE \(t).quality WHEN 'fhd' THEN 4 WHEN 'hd' THEN 3 WHEN 'uhd' THEN 2 WHEN 'sd' THEN 1 ELSE 0 END)"
+        }
+        return "NOT EXISTS (SELECT 1 FROM channel d WHERE d.name_fold = channel.name_fold AND d.id <> channel.id "
+            + "AND d.is_relevant = channel.is_relevant AND d.is_adult = channel.is_adult "
+            + "AND (\(rank("d")) > \(rank("channel")) OR (\(rank("d")) = \(rank("channel")) "
+            + "AND (d.sort_index < channel.sort_index OR (d.sort_index = channel.sort_index AND d.id < channel.id)))))"
+    }()
+
     private static func channelWhere(category: String?, _ scope: Scope) -> (String, [SQLiteValue]) {
         let (scopeExpr, scopeParams) = scopeClause(scope, vod: false)
-        var clauses = [scopeExpr]
+        var clauses = [scopeExpr, bestOfDuplicates]
         var params = scopeParams
         appendChannelCountry(to: &clauses, params: &params, scope: scope)
         if let category, category != "All" {

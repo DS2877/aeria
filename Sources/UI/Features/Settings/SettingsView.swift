@@ -6,6 +6,8 @@ struct SettingsView: View {
     @State private var showPersonalize = false
     @State private var showAIKey = false
     @State private var showTMDBKey = false
+    /// The provider waiting on "Remove?" confirmation.
+    @State private var confirmRemove: ProviderConfiguration?
 
     var body: some View {
         NavigationStack {
@@ -16,6 +18,7 @@ struct SettingsView: View {
                         .padding(.top, Metrics.space4)
 
                     providersSection.modifier(SettingsCard())
+                    startUpSection.modifier(SettingsCard())
                     personalizeSection.modifier(SettingsCard())
                     artworkSection.modifier(SettingsCard())
                     aiSection.modifier(SettingsCard())
@@ -42,6 +45,34 @@ struct SettingsView: View {
         }
         .fullScreenCover(isPresented: $showTMDBKey) {
             TMDBKeyView().environment(env)
+        }
+        .alert("Remove \(confirmRemove?.displayName ?? "this provider")?",
+               isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } })) {
+            Button("Remove", role: .destructive) {
+                if let id = confirmRemove?.id { Task { await env.removeProvider(id) } }
+                confirmRemove = nil
+            }
+            Button("Cancel", role: .cancel) { confirmRemove = nil }
+        } message: {
+            Text("Its library is removed from this Apple TV. Your subscription isn't affected.")
+        }
+    }
+
+    /// What opens when the app starts.
+    private var startUpSection: some View {
+        let _ = env.launchModeRevision
+        let current = env.launchMode
+        return VStack(alignment: .leading, spacing: Metrics.space2) {
+            SectionHeader("Start Up", subtitle: "What opens when you launch Aeria+")
+            HStack(spacing: Metrics.space1) {
+                FilterChip(label: "Ask every time", isSelected: current == nil) { env.launchMode = nil }
+                ForEach(AppMode.allCases) { mode in
+                    FilterChip(label: mode.title, isSelected: current == mode) { env.launchMode = mode }
+                }
+            }
+            .focusSection()
+            Text("Press Menu on Home to switch at any time.")
+                .font(.dsCaption).foregroundStyle(Palette.textTertiary)
         }
     }
 
@@ -118,7 +149,7 @@ struct SettingsView: View {
                     }
                     if config.kind != .mock {
                         Button(role: .destructive) {
-                            Task { await env.removeProvider(config.id) }
+                            confirmRemove = config
                         } label: { Image(systemName: "trash") }
                             .buttonStyle(.bordered)
                             .accessibilityLabel("Remove \(config.displayName)")
