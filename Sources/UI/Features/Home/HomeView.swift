@@ -112,6 +112,21 @@ struct HomeView: View {
                 if let model { prefetchArtwork(model) }
             }
         }
+        .onChange(of: environment.clockRevision) { _, _ in
+            Task { await model?.rebuild() }
+        }
+        // TV Home shows what's on *now*: re-shape when the featured programme
+        // ends, and at least every five minutes, while it's the screen on show.
+        .task(id: mode) {
+            guard mode == .tv else { return }
+            while !Task.isCancelled {
+                let soonest = model?.content.liveHeroes.map(\.stop).min() ?? .distantFuture
+                let wait = min(max(soonest.timeIntervalSinceNow + 2, 20), 300)
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+                if path.isEmpty { await model?.rebuild() }
+            }
+        }
         .onChange(of: environment.metadataRevision) { _, _ in
             // Ratings only change how rows are shaped — no store queries.
             Task { await model?.refreshRatings() }

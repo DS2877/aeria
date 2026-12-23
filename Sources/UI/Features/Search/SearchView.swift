@@ -108,7 +108,8 @@ struct SearchView: View {
     /// "Under 2h") — each removable. Hidden for plain title searches.
     @ViewBuilder
     private func interpretation(_ model: SearchViewModel) -> some View {
-        if !model.chips.isEmpty {
+        // Filters ("Horror", "Under 2h") are a films-and-series idea.
+        if mode == .vod, !model.chips.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Understood as").font(.dsCaption).foregroundStyle(Palette.textTertiary)
                 ScrollView(.horizontal, showsIndicators: false) {

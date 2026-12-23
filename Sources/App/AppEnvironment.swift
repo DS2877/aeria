@@ -290,8 +290,10 @@ public final class AppEnvironment {
             startBackgroundRefresh(client: client, providerID: providerID, homeRegions: homeRegions, parts: due)
         } else if let left = lastActive, Date().timeIntervalSince(left) > 15 * 60 {
             // Nothing to fetch, but a quarter of an hour away: what's "on now"
-            // has moved on — nudge the screens to re-shape.
-            catalogRevision += 1
+            // has moved on — screens showing the time re-shape. (Not
+            // `catalogRevision`: that would reload the film grids and lose
+            // your place.)
+            clockRevision += 1
         }
         lastActive = nil
     }
@@ -303,6 +305,10 @@ public final class AppEnvironment {
     }
 
     private var lastActive: Date?
+
+    /// Bumped when time-based screens ("on now") should redraw without the
+    /// library having changed.
+    public private(set) var clockRevision = 0
 
     /// Load the active provider's catalog. If a completed import is already in
     /// the SQLite store, the app is interactive immediately and a stale copy is
@@ -578,8 +584,12 @@ public final class AppEnvironment {
         let favs = favorites.all()
         let movieIDs = Array(Set(watched.filter { $0.kind == .movie }.map(\.itemID)
                                  + favs.filter { $0.kind == .movie }.map(\.itemID)))
-        let seriesIDs = Array(Set(watched.filter { $0.kind == .series }.map(\.itemID)
-                                  + favs.filter { $0.kind == .series }.map(\.itemID)))
+        // Series progress is stored per episode: map each back to its show.
+        var watchedShows: [CatalogID] = []
+        for entry in watched.prefix(60) where entry.kind == .series {
+            if let episode = await repository.episode(id: entry.itemID) { watchedShows.append(episode.seriesID) }
+        }
+        let seriesIDs = Array(Set(watchedShows + favs.filter { $0.kind == .series }.map(\.itemID)))
         var counts: [Genre: Int] = [:]
         if !movieIDs.isEmpty {
             for m in await repository.movies(ids: movieIDs) {

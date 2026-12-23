@@ -107,9 +107,21 @@ public final class SearchViewModel {
         if results.isEmpty && programmes.isEmpty { isSearching = true }
         defer { isSearching = false }
 
-        let found = await repository.search(parsed, limit: 150).filter { result in
-            if case .channel = result.item { return mode == .tv }
-            return mode == .vod
+        // Each mode searches only its own half, before any limit is applied:
+        // TV looks up channels by name or kind from the words as typed (a
+        // filter-only reading like "kids" must still find Kids channels);
+        // Movies & Series never asks for channels.
+        let found: [SearchResult]
+        switch mode {
+        case .tv:
+            let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            found = await repository.searchChannels(text: words, limit: 60)
+                .map { SearchResult(item: .channel($0), score: 1) }
+        case .vod:
+            var vodIntent = parsed
+            if vodIntent.kinds.isEmpty { vodIntent.kinds = [.movie, .series] }
+            found = await repository.search(vodIntent, limit: 150)
+                .filter { if case .channel = $0.item { return false } else { return true } }
         }
         guard !Task.isCancelled else { return }
 

@@ -401,6 +401,7 @@ public final class CatalogDatabase: @unchecked Sendable {
                 SELECT collection, COUNT(*) AS n,
                        (SELECT poster_url FROM \(table) p
                         WHERE p.collection = t.collection AND p.poster_url IS NOT NULL
+                          AND p.is_adult <= t.is_adult AND p.is_relevant >= t.is_relevant
                         ORDER BY p.added_at DESC LIMIT 1)
                 FROM \(table) t
                 WHERE collection IS NOT NULL AND \(where_)
@@ -441,8 +442,9 @@ public final class CatalogDatabase: @unchecked Sendable {
                 try conn.queryOne("""
                     SELECT t.poster_url FROM \(link) g JOIN \(table) t ON t.id = g.\(idColumn)
                     WHERE g.genre = ? AND t.poster_url IS NOT NULL
+                      AND \(where_.replacingOccurrences(of: "is_", with: "t.is_"))
                     ORDER BY t.added_at DESC LIMIT 1
-                    """, [.text(raw)]) { $0.url(0) } ?? nil
+                    """, [.text(raw)] + params) { $0.url(0) } ?? nil
             }
             out.append(BrowseCategory(kind: .genre(genre), count: count, artworkURL: poster))
         }
@@ -931,13 +933,20 @@ public final class CatalogDatabase: @unchecked Sendable {
             var clauses = [clause, Self.bestOfDuplicates]
             var allParams = params
             Self.appendChannelCountry(to: &clauses, params: &allParams, scope: scope)
+            // A word may match the name or the kind of channel ("sport",
+            // "kids", "news"); name matches rank first.
+            var nameHit: [String] = []
+            var nameParams: [SQLiteValue] = []
             for token in text.foldedForSearch().split(separator: " ") where !token.isEmpty {
-                clauses.append("instr(name_fold, ?) > 0")
-                allParams.append(.text(String(token)))
+                clauses.append("(instr(name_fold, ?) > 0 OR instr(lower(category), ?) > 0)")
+                allParams += [.text(String(token)), .text(String(token))]
+                nameHit.append("instr(name_fold, ?) > 0")
+                nameParams.append(.text(String(token)))
             }
+            let nameFirst = nameHit.isEmpty ? "0" : "(CASE WHEN \(nameHit.joined(separator: " AND ")) THEN 0 ELSE 1 END)"
             return try conn.query(
                 "SELECT \(Self.channelColumns) FROM channel WHERE \(clauses.joined(separator: " AND ")) " +
-                "ORDER BY region_priority, sort_index LIMIT ?",
+                "ORDER BY \(nameFirst), (recent_rank IS NULL), recent_rank, region_priority, sort_index LIMIT ?",
                 allParams + [.integer(Int64(limit))], Self.decodeChannel
             )
         }
@@ -1121,9 +1130,12 @@ public final class CatalogDatabase: @unchecked Sendable {
     /// a music / concert section; anything tagged Documentary is never.
     static let pureMusic = """
     (instr(genres, ',documentary,') = 0 AND (genres = ',music,' OR genres = ',music,other,' \
-    OR genres = ',other,music,' OR (collection IS NOT NULL AND (lower(collection) LIKE '%music%' \
-    OR lower(collection) LIKE '%musik%' OR lower(collection) LIKE '%concert%' \
-    OR lower(collection) LIKE '%konsert%' OR lower(collection) LIKE '%karaoke%'))))
+    OR genres = ',other,music,' OR (collection IS NOT NULL AND lower(collection) NOT LIKE '%musical%' \
+    AND lower(collection) NOT LIKE '%musikal%' AND (lower(collection) IN ('music', 'musik', 'musikk') \
+    OR lower(collection) LIKE 'music video%' OR lower(collection) LIKE 'musikvideo%' \
+    OR lower(collection) LIKE '% music' OR lower(collection) LIKE '% musik' \
+    OR lower(collection) LIKE '%concert%' OR lower(collection) LIKE '%konsert%' \
+    OR lower(collection) LIKE '%karaoke%'))))
     """
 
     private static func movieWhere(_ filter: CatalogFilter, _ scope: Scope) -> (String, [SQLiteValue]) {
@@ -1152,6 +1164,7 @@ public final class CatalogDatabase: @unchecked Sendable {
         }
         return "NOT EXISTS (SELECT 1 FROM channel d WHERE d.name_fold = channel.name_fold AND d.id <> channel.id "
             + "AND d.is_relevant = channel.is_relevant AND d.is_adult = channel.is_adult "
+            + "AND d.country_code IS channel.country_code "
             + "AND (\(rank("d")) > \(rank("channel")) OR (\(rank("d")) = \(rank("channel")) "
             + "AND (d.sort_index < channel.sort_index OR (d.sort_index = channel.sort_index AND d.id < channel.id)))))"
     }()
@@ -1495,6 +1508,19 @@ public final class CatalogDatabase: @unchecked Sendable {
                 (channel_epg_id, title, subtitle, description, start_at, stop_at, category, gen)
                 VALUES (?,?,?,?,?,?,?,?)
                 """, rows)
+            }
+        }
+    }
+
+    /// Drop the now/next preview rows (`RawStage.guidePreview`) for these
+    /// channels once the full guide has arrived — its times can differ by
+    /// seconds or a time zone, which would otherwise leave doubled programmes.
+    public func deleteEPG(channelEPGIDs: [String], generation: Int) async throws {
+        guard !channelEPGIDs.isEmpty else { return }
+        try await write { conn in
+            try conn.transaction {
+                try conn.executeMany("DELETE FROM epg_event WHERE channel_epg_id = ? AND gen = ?",
+                                     channelEPGIDs.map { [.text($0), .integer(Int64(generation))] })
             }
         }
     }

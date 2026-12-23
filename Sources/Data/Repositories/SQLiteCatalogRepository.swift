@@ -328,6 +328,10 @@ public actor SQLiteCatalogRepository: CatalogQuerying {
         }
     }
 
+    public func searchChannels(text: String, limit: Int) async -> [Channel] {
+        await read([]) { try await database.channelCandidates(text: text, scope, limit: limit) }
+    }
+
     public func searchVocabulary() async -> SearchVocabulary {
         await read(SearchVocabulary()) {
             let genres = try await database.presentGenres()

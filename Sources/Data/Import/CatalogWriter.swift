@@ -21,6 +21,9 @@ public actor CatalogWriter {
     /// EPG ids of the channels this import kept — guide data for dropped
     /// (foreign-market) channels is skipped too.
     private var keptEPGIDs: Set<String> = []
+    /// Channels that got a now/next preview — their preview rows are replaced
+    /// by the full guide.
+    private var previewEPGIDs: Set<String> = []
     /// The parts this import has ingested — `finish()` prunes only these.
     private var ingested: ImportParts = []
 
@@ -87,8 +90,15 @@ public actor CatalogWriter {
         case .vod(let movies, let shells, let episodes):
             try await ingestVOD(movies: movies, shells: shells, episodes: episodes)
         case .guide(let raw):
+            // The full guide supersedes the preview — but only where it
+            // actually has programmes (a failed XMLTV keeps the preview).
+            if !raw.isEmpty, !previewEPGIDs.isEmpty {
+                let covered = Set(raw.map(\.channelID)).intersection(previewEPGIDs)
+                try await database.deleteEPG(channelEPGIDs: Array(covered), generation: generation)
+            }
             try await ingestGuide(raw)
         case .guidePreview(let raw):
+            previewEPGIDs.formUnion(raw.map(\.channelID))
             try await ingestGuide(raw, counts: false)
         }
     }

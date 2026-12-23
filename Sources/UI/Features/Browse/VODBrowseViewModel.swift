@@ -10,6 +10,9 @@ public final class VODBrowseViewModel {
     public private(set) var total = 0
     public private(set) var isLoading = false
     public private(set) var canLoadMore = true
+    /// Bumped each time a fresh first page lands (a filter or category
+    /// change finished loading) — the view moves focus on it.
+    public private(set) var loadGeneration = 0
 
     public private(set) var availableGenres: [Genre] = []
     /// Category browsing: the provider's own sections and the genres.
@@ -77,43 +80,54 @@ public final class VODBrowseViewModel {
         if forYouProfile == nil, let forYouProvider { forYouProfile = await forYouProvider() }
         query.forYou = forYouProfile
 
-        struct Candidate { let id: CatalogID; let route: AppRoute; let hasSynopsis: Bool; let rank: Int }
+        struct Candidate { let id: CatalogID; let route: AppRoute; let hasSynopsis: Bool; let hasPoster: Bool; let rank: Int }
         let poolSize = 400
         let pool: [Candidate]
         switch kind {
         case .movies:
             pool = await repository.movies(filter: query, page: 0, pageSize: poolSize).enumerated()
-                .filter { $0.element.posterURL != nil }
                 .map { Candidate(id: $0.element.id, route: .movie($0.element.id),
-                                 hasSynopsis: !($0.element.synopsis ?? "").isEmpty, rank: $0.offset) }
+                                 hasSynopsis: !($0.element.synopsis ?? "").isEmpty,
+                                 hasPoster: $0.element.posterURL != nil, rank: $0.offset) }
         case .series:
             pool = await repository.series(filter: query, page: 0, pageSize: poolSize).enumerated()
-                .filter { $0.element.posterURL != nil }
                 .map { Candidate(id: $0.element.id, route: .series($0.element.id),
-                                 hasSynopsis: !($0.element.synopsis ?? "").isEmpty, rank: $0.offset) }
+                                 hasSynopsis: !($0.element.synopsis ?? "").isEmpty,
+                                 hasPoster: $0.element.posterURL != nil, rank: $0.offset) }
         }
         // What's already in front of you isn't a surprise. (Only when there's
         // enough else to choose from.)
         let onScreen = pool.count > 60 ? Set(cards.prefix(20).map(\.id)) : []
+        // Series progress is stored per episode — map it back to the shows.
+        let started: Set<CatalogID>
+        if kind == .series {
+            started = await startedSeries()
+        } else {
+            started = Set(watchProgress.allEntries().filter { $0.kind == .movie }.map(\.itemID))
+        }
 
-        func weight(_ c: Candidate) -> Double? {
-            if onScreen.contains(c.id) { return nil }
-            if watchProgress.progress(for: c.id) != nil { return nil }
-            if recentSurprises.contains(c.id) { return nil }
+        // Strict first; then let recent picks back in; then unknown-quality
+        // titles (no poster). Never something you've started, never one TMDB
+        // rates poorly — unless literally nothing else is left.
+        func weight(_ c: Candidate, allowRecent: Bool, allowPosterless: Bool) -> Double? {
+            if started.contains(c.id) { return nil }
+            if !allowRecent, recentSurprises.contains(c.id) || onScreen.contains(c.id) { return nil }
             let rating = ratings[c.id.rawValue]
             if let rating, rating < 6.0 { return nil }
+            if !c.hasPoster && !allowPosterless { return nil }
             // Gentle lean, not a cliff: rank 0 ⇒ 2.0, rank 400 ⇒ 1.0.
             var w = 2.0 - Double(c.rank) / Double(poolSize)
             if let rating { w *= 1 + (rating - 6.0) / 3 }      // 7.5 ⇒ ×1.5, 9 ⇒ ×2
             if c.hasSynopsis { w *= 1.2 }
+            if !c.hasPoster { w *= 0.3 }
             return w
         }
-        var weighted = pool.compactMap { c in weight(c).map { (c, $0) } }
-        if weighted.isEmpty, !recentSurprises.isEmpty {
-            recentSurprises.removeAll()        // small category, all offered — start over
-            weighted = pool.compactMap { c in weight(c).map { (c, $0) } }
+        var weighted: [(Candidate, Double)] = []
+        for (allowRecent, allowPosterless) in [(false, false), (true, false), (true, true)] {
+            weighted = pool.compactMap { c in weight(c, allowRecent: allowRecent, allowPosterless: allowPosterless).map { (c, $0) } }
+            if !weighted.isEmpty { break }
         }
-        if weighted.isEmpty { weighted = pool.map { ($0, 1.0) } }
+        if weighted.isEmpty { weighted = pool.map { ($0, 1.0) } }   // everything seen: anything at all
         guard !weighted.isEmpty else { return nil }
 
         var roll = Double.random(in: 0..<weighted.reduce(0) { $0 + $1.1 })
@@ -125,6 +139,16 @@ public final class VODBrowseViewModel {
         recentSurprises.append(pick.id)
         while recentSurprises.count > min(40, max(1, weighted.count / 2)) { recentSurprises.removeFirst() }
         return pick.route
+    }
+
+    /// The series you've started — progress is stored per episode, so each
+    /// watched episode is mapped back to its show (bounded).
+    private func startedSeries() async -> Set<CatalogID> {
+        var shows: Set<CatalogID> = []
+        for entry in watchProgress.history(limit: 120) where entry.kind == .series {
+            if let episode = await repository.episode(id: entry.itemID) { shows.insert(episode.seriesID) }
+        }
+        return shows
     }
 
     /// The name of what's shown when it's one category ("Netflix", "Horror").
@@ -272,7 +296,12 @@ public final class VODBrowseViewModel {
         }
         guard !Task.isCancelled, filter == self.filter else { return }
 
-        if replacing { cards = newCards } else { cards.append(contentsOf: newCards) }
+        if replacing {
+            cards = newCards
+            loadGeneration &+= 1
+        } else {
+            cards.append(contentsOf: newCards)
+        }
         // Decode the next screenful's posters before they scroll into view.
         ImageCache.shared.prefetch(newCards.prefix(30).compactMap(\.posterURL))
         page += 1

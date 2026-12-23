@@ -72,10 +72,16 @@ struct RootView: View {
         // A Top Shelf deep link opens in the mode it belongs to.
         .onChange(of: environment.pendingRoute) { _, route in
             guard let route else { return }
+            let target: AppMode
             switch route {
-            case .channel: if environment.appMode != .tv { environment.enter(.tv) }
-            case .movie, .series, .genre: if environment.appMode != .vod { environment.enter(.vod) }
+            case .channel: target = .tv
+            case .movie, .series, .genre: target = .vod
             }
+            guard environment.appMode != target else { return }
+            // The new shell restores its last section; Home is the screen that
+            // opens the link, so start there.
+            UserDefaults.standard.set("home", forKey: "sidebar.lastSection.v1.\(target.rawValue)")
+            environment.enter(target)
         }
     }
 

@@ -312,6 +312,17 @@ public actor InMemoryCatalogRepository: CatalogQuerying {
 
     public func musicCount(series: Bool) -> Int { 0 }
 
+    public func searchChannels(text: String, limit: Int) -> [Channel] {
+        let tokens = text.foldedForSearch().split(separator: " ")
+        guard !tokens.isEmpty else { return [] }
+        let hits = catalog.channels.filter { c in
+            let name = c.name.foldedForSearch(), kind = c.category.lowercased()
+            return tokens.allSatisfy { name.contains($0) || kind.contains($0) }
+        }
+        let byName = hits.filter { c in tokens.allSatisfy { c.name.foldedForSearch().contains($0) } }
+        return Array((byName + hits.filter { h in !byName.contains { $0.id == h.id } }).prefix(limit))
+    }
+
     // Demo / tests: the catalogue already carries its descriptions.
     public func fillDetails(_ details: RawDetails, forMovie id: CatalogID) {}
     public func fillDetails(_ details: RawDetails, forSeries id: CatalogID) {}   // tests / demo: no music split

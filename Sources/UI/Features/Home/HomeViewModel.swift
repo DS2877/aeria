@@ -333,8 +333,8 @@ public final class HomeViewModel {
         let ordered = tvCategoryOrder.filter { byCategory[$0] != nil }
             + byCategory.keys.filter { !tvCategoryOrder.contains($0) && $0 != "General" }
                 .sorted { (byCategory[$0]?.count ?? 0) > (byCategory[$1]?.count ?? 0) }
-        for category in ordered.prefix(6) {
-            guard let channels = byCategory[category], channels.count >= 3 else { continue }
+        for category in ordered.filter({ (byCategory[$0]?.count ?? 0) >= 3 }).prefix(6) {
+            guard let channels = byCategory[category] else { continue }
             rows.append(HomeRow(id: "tv-cat-\(category)", title: category, subtitle: "On now",
                                 cards: cards(channels, limit: 20)))
         }

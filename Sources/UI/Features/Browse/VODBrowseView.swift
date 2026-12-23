@@ -163,7 +163,7 @@ struct VODBrowseView: View {
             .focusSection()
             .environment(\.sectionDiveToken, shellDiveToken &+ focusTopToken)
         }
-        .onChange(of: model.cards.first?.id) { _, _ in
+        .onChange(of: model.loadGeneration) { _, _ in
             guard focusFirstAfterLoad else { return }
             focusFirstAfterLoad = false
             Task { @MainActor in
