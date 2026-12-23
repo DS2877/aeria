@@ -249,9 +249,13 @@ public actor SQLiteCatalogRepository: CatalogQuerying {
 
     public func recentlyAdded(limit: Int) async -> [SearchResult.Item] {
         await read([]) {
-            let movies = try await database.recentlyAddedMovies(limit: limit, scope).map { SearchResult.Item.movie($0) }
-            let series = try await database.recentlyAddedSeries(limit: limit, scope).map { SearchResult.Item.series($0) }
-            return Array((movies + series).prefix(limit))
+            let movies = try await database.recentlyAddedMovies(limit: limit, scope)
+            let series = try await database.recentlyAddedSeries(limit: limit, scope)
+            // Merged by date added — a new series isn't pushed out by older films.
+            let merged: [(Date, SearchResult.Item)] =
+                movies.map { ($0.addedAt ?? .distantPast, .movie($0)) }
+                + series.map { ($0.addedAt ?? .distantPast, .series($0)) }
+            return Array(merged.sorted { $0.0 > $1.0 }.prefix(limit).map(\.1))
         }
     }
 

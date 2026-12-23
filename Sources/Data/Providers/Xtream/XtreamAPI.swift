@@ -45,6 +45,8 @@ struct XtreamAPI: Sendable {
         if let action { items.append(URLQueryItem(name: "action", value: action.rawValue)) }
         items += extra
         c.queryItems = items
+        // PHP reads a literal "+" as a space: a password with "+" would fail.
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return c.url!
     }
 
@@ -72,6 +74,7 @@ struct XtreamAPI: Sendable {
             URLQueryItem(name: "username", value: username),
             URLQueryItem(name: "password", value: password),
         ]
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return c.url!
     }
 

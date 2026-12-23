@@ -97,3 +97,17 @@ final class MusicSplitTests: XCTestCase {
         XCTAssertEqual(found.map(\.id.rawValue), ["concert"])
     }
 }
+
+/// Where a channel is from: the group's market tag first, explicit tags in
+/// the name, never an ordinary two-letter word.
+final class CountryDetectionTests: XCTestCase {
+    func testMarketTagsWinAndWordsDont() {
+        XCTAssertEqual(CategoryMapper.countryCode(from: "My Kitchen", groupTitle: "SE | Livsstil"), "SE")
+        XCTAssertEqual(CategoryMapper.countryCode(from: "SE | Aurora 1 HD", groupTitle: nil), "SE")
+        XCTAssertEqual(CategoryMapper.countryCode(from: "Kanal Norr [SE] 1080P", groupTitle: nil), "SE")
+        XCTAssertEqual(CategoryMapper.countryCode(from: "UK: Albion NEWS HD", groupTitle: "News"), "GB")
+        XCTAssertEqual(CategoryMapper.countryCode(from: "Aurora2.HD Sweden", groupTitle: nil), "SE")
+        XCTAssertNil(CategoryMapper.countryCode(from: "In Da Club", groupTitle: "Music"))
+        XCTAssertNil(CategoryMapper.countryCode(from: "My Kitchen", groupTitle: "Lifestyle"))
+    }
+}

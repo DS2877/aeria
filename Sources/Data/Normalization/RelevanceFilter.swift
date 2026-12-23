@@ -16,7 +16,7 @@ public enum RelevanceFilter {
     /// Bump whenever the rules below change. Stored with each import; a library
     /// imported under older rules is refreshed on the next launch so it's
     /// re-filtered without the user doing anything.
-    public static let rulesVersion = "se-market-1"
+    public static let rulesVersion = "se-market-2"
 
     public static let nordic: Set<String> = ["SE", "NO", "DK", "FI", "IS"]
     public static let english: Set<String> = ["GB", "IE", "US", "CA", "AU", "NZ"]

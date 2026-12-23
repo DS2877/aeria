@@ -60,7 +60,9 @@ public struct TMDBClient: Sendable {
         var components = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         var query = [
             URLQueryItem(name: "query", value: title),
-            URLQueryItem(name: "include_adult", value: "true"),
+            // Never adult results: a loose match must not put adult artwork
+            // on a mainstream or kids' title.
+            URLQueryItem(name: "include_adult", value: "false"),
         ]
         if !isBearerToken {
             query.append(URLQueryItem(name: "api_key", value: apiKey))
@@ -83,6 +85,12 @@ public struct TMDBClient: Sendable {
         }
 
         let decoded = try JSONDecoder().decode(SearchResponse.self, from: data)
+        // A year off by one (festival vs. Swedish release) is a hard filter
+        // on TMDB: with nothing found, try once without it — `pick` still
+        // prefers the right year.
+        if decoded.results.isEmpty, year != nil {
+            return try await search(title: title, year: nil, isSeries: isSeries)
+        }
         guard let best = Self.pick(decoded.results, title: title, year: year) else { return nil }
 
         return Match(
@@ -182,11 +190,24 @@ public struct TMDBClient: Sendable {
     private static func pick(_ results: [Result], title: String, year: Int?) -> Result? {
         guard !results.isEmpty else { return nil }
         let wanted = title.folded()
+        // The name has to resemble the title — popularity and a poster alone
+        // never win, or an unrelated popular film's artwork lands on it.
+        func nameScore(_ r: Result) -> Int {
+            let names = [r.title, r.name, r.original_title, r.original_name]
+                .compactMap { $0?.folded() }.filter { !$0.isEmpty }
+            guard !wanted.isEmpty else { return 0 }
+            var best = 0
+            for name in names {
+                if name == wanted { best = max(best, 100) }
+                else if name.hasPrefix(wanted) || wanted.hasPrefix(name) { best = max(best, 40) }
+                else if min(name.count, wanted.count) >= 4, name.contains(wanted) || wanted.contains(name) {
+                    best = max(best, 25)
+                }
+            }
+            return best
+        }
         func score(_ r: Result) -> Int {
-            var s = 0
-            let name = (r.title ?? r.name ?? "").folded()
-            if name == wanted { s += 100 }
-            else if name.hasPrefix(wanted) || wanted.hasPrefix(name) { s += 40 }
+            var s = nameScore(r)
             if let year, let ry = self.year(from: r.release_date ?? r.first_air_date) {
                 if ry == year { s += 30 } else if abs(ry - year) <= 1 { s += 12 }
             }
@@ -194,7 +215,7 @@ public struct TMDBClient: Sendable {
             if r.poster_path != nil { s += 10 }
             return s
         }
-        return results.max { score($0) < score($1) }
+        return results.filter { nameScore($0) > 0 }.max { score($0) < score($1) }
     }
 
     private static func year(from dateString: String?) -> Int? {
@@ -239,6 +260,8 @@ public struct TMDBClient: Sendable {
         let id: Int
         let title: String?
         let name: String?
+        let original_title: String?
+        let original_name: String?
         let overview: String?
         let poster_path: String?
         let backdrop_path: String?

@@ -133,17 +133,30 @@ public enum CategoryMapper {
 
     public static func countryCode(from name: String, groupTitle: String?) -> String? {
         let delimiters = CharacterSet(charactersIn: " |:-–—/[](){}.,")
-        let tokens = ([name, groupTitle ?? ""])
-            .joined(separator: " ")
-            .lowercased()
-            .components(separatedBy: delimiters)
-            .filter { !$0.isEmpty }
-
-        // Prefer a token that appears in the first three positions (leading tag).
-        for token in tokens.prefix(3) {
-            if let code = countryTokens[token] { return code }
+        func words(_ text: String) -> [String] {
+            text.lowercased().components(separatedBy: delimiters).filter { !$0.isEmpty }
         }
-        for token in tokens {
+        // 1. The group's leading market tag ("SE | Livsstil") — the most
+        //    deliberate signal there is.
+        if let group = groupTitle {
+            for token in words(group).prefix(2) {
+                if let code = countryTokens[token] { return code }
+            }
+        }
+        // 2. A tag in the name: a leading "SE |" / "UK:" / "US -" or a
+        //    bracketed "[SE]" anywhere. Two-letter words elsewhere in a name
+        //    are ordinary words ("My Kitchen", "Al Jazeera"), not countries.
+        let lower = name.lowercased()
+        if let match = lower.range(of: #"^\s*([a-z]{2,3})\s*[|:\-–—]"#, options: .regularExpression) {
+            let tag = lower[match].trimmingCharacters(in: CharacterSet.letters.inverted)
+            if let code = countryTokens[tag] { return code }
+        }
+        if let match = lower.range(of: #"[\[(]([a-z]{2,3})[\])]"#, options: .regularExpression) {
+            let tag = lower[match].trimmingCharacters(in: CharacterSet.letters.inverted)
+            if let code = countryTokens[tag] { return code }
+        }
+        // 3. A whole country word anywhere ("Sweden", "Nordic", "Arabic").
+        for token in words(name) + words(groupTitle ?? "") {
             if token.count > 2, let code = countryTokens[token] { return code }
         }
         return nil

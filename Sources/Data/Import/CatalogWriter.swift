@@ -56,6 +56,7 @@ public actor CatalogWriter {
 
     public func finish() async throws {
         try await database.finishGeneration(generation, parts: ingested)
+        if ingested.contains(.channels) { try? await database.reapplyRecentChannels() }
         try await database.refreshFacetCache()
         let now = String(Date().timeIntervalSince1970)
         // Rules apply per row at import — only a full import re-filters it all.

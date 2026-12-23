@@ -266,10 +266,14 @@ public actor MetadataService {
         return updated
     }
 
+    /// Reserve the next slot *before* waiting: the actor is reentrant, so
+    /// callers arriving during a sleep must queue behind it, not all fire
+    /// together when it ends (TMDB answers bursts with 429).
     private func throttle() async {
-        let wait = minInterval - Date().timeIntervalSince(lastRequestAt)
+        let slot = max(Date(), lastRequestAt.addingTimeInterval(minInterval))
+        lastRequestAt = slot
+        let wait = slot.timeIntervalSinceNow
         if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-        lastRequestAt = Date()
     }
 
     private func scheduleSave() {

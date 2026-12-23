@@ -67,8 +67,7 @@ struct LiveHeroBanner: View {
     }
 
     private func content(_ item: LiveHeroItem) -> some View {
-        let now = Date()
-        return VStack(alignment: .leading, spacing: Metrics.space2) {
+        VStack(alignment: .leading, spacing: Metrics.space2) {
             HStack(spacing: Metrics.space1) {
                 LiveBadge()
                 Text("\(item.channelName.uppercased()) · \(item.reason.uppercased())")
@@ -84,10 +83,14 @@ struct LiveHeroBanner: View {
                 .foregroundStyle(Palette.textPrimary)
                 .id("title-\(item.id.rawValue)")
                 .transition(.opacity)
-            HStack(spacing: Metrics.space2) {
-                Text(timeLine(item, now: now))
-                    .font(.dsCaption).foregroundStyle(Palette.textSecondary)
-                ProgressView(value: item.progress(at: now)).tint(Palette.accent).frame(width: 260)
+            // Ticks on its own — "min left" and the bar stay true while the
+            // banner sits on screen.
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                HStack(spacing: Metrics.space2) {
+                    Text(timeLine(item, now: context.date))
+                        .font(.dsCaption).foregroundStyle(Palette.textSecondary)
+                    ProgressView(value: item.progress(at: context.date)).tint(Palette.accent).frame(width: 260)
+                }
             }
             if let text = item.programDescription, !text.isEmpty {
                 Text(text)

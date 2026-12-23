@@ -102,6 +102,12 @@ public struct XtreamProviderClient: ProviderClient {
 
         if parts.contains(.guide) {
             progress.reached(.guide)
+            // A guide-only refresh still keeps the parse to Swedish-market
+            // channels: the channel list is small next to the XMLTV feed.
+            if guideChannels == nil, let live = try? await fetchLiveChannels() {
+                let kept = live.filter { !RelevanceFilter.isForeignSection($0.groupTitle) }
+                guideChannels = Set(kept.compactMap(\.tvgID).filter { !$0.isEmpty })
+            }
             let epg = (try? await fetchEPG(channels: guideChannels)) ?? []
             await emit(.guide(epg))
         }
@@ -185,10 +191,10 @@ public struct XtreamProviderClient: ProviderClient {
                     providerKey: epID,
                     name: ep.title ?? "Episode \(ep.episode_num ?? 0)",
                     groupTitle: nil,
-                    logo: ep.info?.movie_image,
+                    logo: ep.info?.value?.movie_image,
                     streamURL: api.seriesStreamURL(episodeID: epID,
                                                    extension: ep.container_extension ?? "mp4").absoluteString,
-                    plot: ep.info?.plot,
+                    plot: ep.info?.value?.plot,
                     explicitSeriesName: nil,
                     explicitSeason: seasonNumber,
                     explicitEpisode: ep.episode_num ?? (result.count + 1)
@@ -224,7 +230,8 @@ public struct XtreamProviderClient: ProviderClient {
             cast: Array(names(d.cast ?? d.actors).prefix(12)),
             directors: Array(names(d.director).prefix(3)),
             backdropURL: d.backdrop_path?.values.first.flatMap(URL.init(string:)),
-            durationMinutes: d.duration_secs.map { $0 / 60 }
+            // Panels send 0 for "unknown" — never a real runtime.
+            durationMinutes: d.duration_secs.flatMap { $0 >= 60 ? $0 / 60 : nil }
         )
     }
 
@@ -301,7 +308,10 @@ public struct XtreamProviderClient: ProviderClient {
         guard let probe = try? await http.decode([T].self, from: api.url(list, categoryID: first)) else {
             return nil
         }
-        if probe.contains(where: { $0.category_id != nil && $0.category_id != first }) { return nil }
+        // Trust it only when the items say which category they're in, and
+        // it's the one asked for — a panel that ignores the filter (or omits
+        // category_id) would otherwise send the whole list each time.
+        if !probe.isEmpty, !probe.allSatisfy({ $0.category_id == first }) { return nil }
 
         var all = probe
         var remaining = categoryIDs.dropFirst()[...]

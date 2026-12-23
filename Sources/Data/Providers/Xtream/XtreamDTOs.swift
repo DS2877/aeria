@@ -124,10 +124,15 @@ enum XtreamDTO {
         let info: Lenient<Details>?
     }
 
+    /// `get_series_info`. Panels disagree on its shape — episodes as a
+    /// season-keyed object *or* an array of arrays, `"info": []` on episodes
+    /// with no metadata — so every part decodes on its own: one odd field
+    /// never costs the episode list or the description.
     struct SeriesInfo: Decodable {
         struct Episode: Decodable {
             @LenientString var id: String?
             @LenientInt var episode_num: Int?
+            @LenientInt var season: Int?
             @LenientString var title: String?
             @LenientString var container_extension: String?
             struct Info: Decodable {
@@ -135,7 +140,7 @@ enum XtreamDTO {
                 @LenientString var movie_image: String?
                 @LenientInt var duration_secs: Int?
             }
-            let info: Info?
+            let info: Lenient<Info>?
         }
         struct Season: Decodable {
             @LenientInt var season_number: Int?
@@ -145,5 +150,26 @@ enum XtreamDTO {
         /// Keyed by season number as a string.
         let episodes: [String: [Episode]]?
         let info: Lenient<Details>?
+
+        enum CodingKeys: String, CodingKey { case seasons, episodes, info }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            seasons = (try? c.decodeIfPresent([Lenient<Season>].self, forKey: .seasons))?.compactMap(\.value)
+            info = try? c.decodeIfPresent(Lenient<Details>.self, forKey: .info)
+            if let byKey = try? c.decodeIfPresent([String: [Lenient<Episode>]].self, forKey: .episodes) {
+                episodes = byKey.mapValues { $0.compactMap(\.value) }
+            } else if let nested = try? c.decodeIfPresent([[Lenient<Episode>]].self, forKey: .episodes) {
+                var grouped: [String: [Episode]] = [:]
+                for (index, list) in nested.enumerated() {
+                    for episode in list.compactMap(\.value) {
+                        grouped[String(episode.season ?? index + 1), default: []].append(episode)
+                    }
+                }
+                episodes = grouped
+            } else {
+                episodes = nil
+            }
+        }
     }
 }

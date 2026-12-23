@@ -1513,6 +1513,13 @@ public final class CatalogDatabase: @unchecked Sendable {
         }
     }
 
+    /// A channel import rewrites the rows (`INSERT OR REPLACE`), which clears
+    /// `recent_rank`; put the last applied "your regulars" ranking back.
+    public func reapplyRecentChannels() async throws {
+        guard let stamp = try await metaValue("applied_recent_channels"), !stamp.isEmpty else { return }
+        try await updateRecentChannels(stamp.split(separator: ",").map { CatalogID(rawValue: String($0)) })
+    }
+
     /// Drop the now/next preview rows (`RawStage.guidePreview`) for these
     /// channels once the full guide has arrived — its times can differ by
     /// seconds or a time zone, which would otherwise leave doubled programmes.
