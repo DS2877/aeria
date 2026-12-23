@@ -67,7 +67,27 @@ final class XtreamTests: XCTestCase {
         let info = try JSONDecoder().decode(XtreamDTO.SeriesInfo.self, from: Data(json.utf8))
         XCTAssertEqual(info.episodes?["1"]?.first?.id, "900")
         XCTAssertEqual(info.episodes?["1"]?.first?.episode_num, 1)
-        XCTAssertEqual(info.episodes?["1"]?.first?.info?.duration_secs, 2640)
+        XCTAssertEqual(info.episodes?["1"]?.first?.info?.value?.duration_secs, 2640)
+    }
+
+    /// Panels that send episodes as an array of arrays, or `"info": []` on an
+    /// episode, still decode — episodes and the series description alike.
+    func testSeriesInfoToleratesOtherShapes() throws {
+        let json = """
+        {
+          "seasons": [],
+          "info": {"plot": "A western."},
+          "episodes": [
+            [{"id": "1", "episode_num": 1, "season": 1, "title": "One", "info": []}],
+            [{"id": "2", "episode_num": 1, "season": 2, "title": "Two", "info": {"plot": "Second."}}]
+          ]
+        }
+        """
+        let info = try JSONDecoder().decode(XtreamDTO.SeriesInfo.self, from: Data(json.utf8))
+        XCTAssertEqual(info.info?.value?.plot, "A western.")
+        XCTAssertEqual(info.episodes?["1"]?.first?.id, "1")
+        XCTAssertNil(info.episodes?["1"]?.first?.info?.value)
+        XCTAssertEqual(info.episodes?["2"]?.first?.info?.value?.plot, "Second.")
     }
 
     func testAuthResponseExpiredDetected() throws {
