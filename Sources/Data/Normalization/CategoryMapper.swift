@@ -20,11 +20,16 @@ public enum CategoryMapper {
         for (bucket, terms) in buckets where terms.contains(where: { g.contains($0) }) {
             return bucket
         }
-        // Fall back to a tidied version of the provider's own group.
-        let tidied = (groupTitle ?? "")
-            .replacingOccurrences(of: "|", with: " ")
-            .collapsingWhitespace()
-        return tidied.isEmpty ? "General" : tidied
+        // Fall back to a tidied version of the provider's own group — market
+        // tags stripped ("SE | Lokal-tv" → "Lokal-tv"). A group that only
+        // names a country ("Sweden", "SE | Svenska kanaler") says nothing
+        // about the channel: General.
+        guard let tidied = vodCollection(from: groupTitle) else { return "General" }
+        let countryOnly: Set<String> = ["sweden", "sverige", "svenska", "svensk", "swedish", "norway", "norge",
+                                        "denmark", "danmark", "finland", "suomi", "nordic", "nordics", "norden",
+                                        "scandinavia", "svenska kanaler", "swedish channels", "kanaler",
+                                        "channels", "tv", "live", "live tv", "general"]
+        return countryOnly.contains(tidied.lowercased()) ? "General" : tidied
     }
 
     /// A provider VOD section as a browsable collection name: the market

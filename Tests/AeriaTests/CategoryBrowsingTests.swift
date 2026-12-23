@@ -17,6 +17,14 @@ final class CategoryBrowsingTests: XCTestCase {
         XCTAssertNil(CategoryMapper.vodCollection(from: nil))
     }
 
+    func testChannelGroupsBecomeTidyCategories() {
+        XCTAssertEqual(CategoryMapper.channelCategory(from: "SE: Entertainment"), "Entertainment")
+        XCTAssertEqual(CategoryMapper.channelCategory(from: "SE | Lokal-tv"), "Lokal-tv")
+        XCTAssertEqual(CategoryMapper.channelCategory(from: "Sweden"), "General")
+        XCTAssertEqual(CategoryMapper.channelCategory(from: "SE | Svenska kanaler"), "General")
+        XCTAssertEqual(CategoryMapper.channelCategory(from: nil), "General")
+    }
+
     func testStoreListsAndFiltersCollections() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("cat-\(UUID()).sqlite3")
         defer {

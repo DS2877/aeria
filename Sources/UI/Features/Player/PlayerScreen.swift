@@ -122,8 +122,25 @@ struct PlayerScreen: View {
                             onRetry: canRetry(error) ? { model.retry() } : nil,
                             onEditProvider: nil
                         )
-                        Button("Close", action: { dismiss() })
-                            .buttonStyle(.borderedProminent)
+                        HStack(spacing: Metrics.space2) {
+                            // Live: a dead channel shouldn't strand you — zap
+                            // on from the error, the way the remote would.
+                            if canZap {
+                                Button { zap(offset: -1) } label: {
+                                    Label("Previous Channel", systemImage: "chevron.down")
+                                }
+                                .buttonStyle(.bordered)
+                                Button { zap(offset: 1) } label: {
+                                    Label("Next Channel", systemImage: "chevron.up")
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                            if canZap {
+                                Button("Close", action: { dismiss() }).buttonStyle(.bordered)
+                            } else {
+                                Button("Close", action: { dismiss() }).buttonStyle(.borderedProminent)
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.black.opacity(0.95))

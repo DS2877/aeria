@@ -277,6 +277,33 @@ public final class AppEnvironment {
         #endif
     }
 
+    /// The app came back to the foreground. An Apple TV keeps apps suspended
+    /// for days, so whatever fell due meanwhile (the guide runs out after a
+    /// day) is refreshed in the background, and screens showing "on now"
+    /// redraw against the current time.
+    public func didBecomeActive() async {
+        guard case .ready = loadState, catalogComplete,
+              let client = provider, let providerID = providers.activeConfiguration?.id else { return }
+        let due = await dueParts()
+        if !due.isEmpty {
+            let homeRegions = RelevanceFilter.homeRegions(for: preferences.preferences.preferredAudioLanguages)
+            startBackgroundRefresh(client: client, providerID: providerID, homeRegions: homeRegions, parts: due)
+        } else if let left = lastActive, Date().timeIntervalSince(left) > 15 * 60 {
+            // Nothing to fetch, but a quarter of an hour away: what's "on now"
+            // has moved on — nudge the screens to re-shape.
+            catalogRevision += 1
+        }
+        lastActive = nil
+    }
+
+    /// The app went to the background (for `didBecomeActive`).
+    public func didResignActive() {
+        lastActive = Date()
+        watchProgress.flush()
+    }
+
+    private var lastActive: Date?
+
     /// Load the active provider's catalog. If a completed import is already in
     /// the SQLite store, the app is interactive immediately and a stale copy is
     /// refreshed in the background. Otherwise the import is streamed in — the app
