@@ -384,6 +384,19 @@ final class CatalogDatabaseTests: XCTestCase {
         XCTAssertFalse(results.contains { $0.title == "Unrelated" })
     }
 
+    func testChannelSearchMatchesNameOrKindNameFirst() async throws {
+        try await database.insertChannels([
+            Channel(id: .init(rawValue: "k1"), name: "Juniper Kids", category: "Kids", countryCode: "SE",
+                    streamURL: stream, sortIndex: 2),
+            Channel(id: .init(rawValue: "k2"), name: "Pixie Channel", category: "Kids", countryCode: "SE",
+                    streamURL: stream, sortIndex: 1),
+            Channel(id: .init(rawValue: "n1"), name: "Aurora Nyheter", category: "News", countryCode: "SE",
+                    streamURL: stream, sortIndex: 3),
+        ], homeRegions: ["SE"])
+        let hits = try await database.channelCandidates(text: "kids", .unfiltered, limit: 10)
+        XCTAssertEqual(hits.map(\.id.rawValue), ["k1", "k2"], "name match first, then by kind")
+    }
+
     // MARK: - Resume points
 
     func testResumePointsResolveThroughStore() async throws {

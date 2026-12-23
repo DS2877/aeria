@@ -947,7 +947,8 @@ public final class CatalogDatabase: @unchecked Sendable {
             return try conn.query(
                 "SELECT \(Self.channelColumns) FROM channel WHERE \(clauses.joined(separator: " AND ")) " +
                 "ORDER BY \(nameFirst), (recent_rank IS NULL), recent_rank, region_priority, sort_index LIMIT ?",
-                allParams + [.integer(Int64(limit))], Self.decodeChannel
+                // WHERE values, then the ORDER BY name-match values, then LIMIT.
+                allParams + nameParams + [.integer(Int64(limit))], Self.decodeChannel
             )
         }
     }

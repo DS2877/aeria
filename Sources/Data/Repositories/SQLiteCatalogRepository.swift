@@ -319,8 +319,9 @@ public actor SQLiteCatalogRepository: CatalogQuerying {
             let candidateCap = Swift.max(limit * 4, 400)
             let movies = wantMovies ? try await database.movieCandidates(filter, scope, limit: candidateCap) : []
             let series = wantSeries ? try await database.seriesCandidates(filter, scope, limit: candidateCap) : []
+            // A channel lookup problem must never empty the film results.
             let channels = wantChannels
-                ? try await database.channelCandidates(text: intent.freeText, scope, limit: candidateCap)
+                ? ((try? await database.channelCandidates(text: intent.freeText, scope, limit: candidateCap)) ?? [])
                 : []
 
             let candidates = Catalog(channels: channels, movies: movies, series: series)
