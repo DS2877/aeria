@@ -177,7 +177,11 @@ struct ChannelDetailView: View {
                     HStack(alignment: .top, spacing: Metrics.space3) {
                         Text(timeLabel(event.start))
                             .font(.dsCardTitle).foregroundStyle(Palette.textSecondary)
-                            .frame(width: 96, alignment: .leading)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
+                            // Room for "12:00 AM" (12-hour regions) as well as "00:00".
+                            .frame(minWidth: 130, alignment: .leading)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(event.title).font(.dsCardTitle).foregroundStyle(Palette.textPrimary).lineLimit(1)
                             if let subtitle = event.subtitle ?? event.category, !subtitle.isEmpty {

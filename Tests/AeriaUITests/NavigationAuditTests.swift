@@ -80,19 +80,29 @@ final class NavigationAuditTests: XCTestCase {
         press(.menu, wait: 3); note(app, "vod-search", "menu back to results")
     }
 
-    /// Favorites, History, Settings — enter, move, open, back.
-    func testVODOtherSections() {
+    /// History: open an item into the player and back (the first Menu may
+    /// only hide the transport bar — tvOS behaviour — so wait it out).
+    func testVODHistory() {
         let app = launch(["-AeriaMode", "vod", "-AeriaScreenshotSection", "history"])
-        press(.select); note(app, "vod-other", "click history")
-        press(.select, wait: 5); note(app, "vod-other", "history item")
-        press(.menu, wait: 3); note(app, "vod-other", "menu back to history")
-        press(.menu, wait: 2); note(app, "vod-other", "menu to rail")
-        press(.down); note(app, "vod-other", "rail down from history")
-        press(.down); note(app, "vod-other", "rail down 2")
-        press(.select, wait: 2); snap("nav-vod-settings"); note(app, "vod-other", "click settings")
-        for i in 1...8 { press(.down, wait: 1); note(app, "vod-other", "settings down \(i)") }
-        snap("nav-vod-settings-bottom")
-        press(.menu, wait: 2); note(app, "vod-other", "menu from settings")
+        press(.select); note(app, "vod-history", "click history")
+        press(.select, wait: 9); note(app, "vod-history", "history item plays")
+        press(.menu, wait: 4); note(app, "vod-history", "menu back to history")
+        press(.menu, wait: 2); note(app, "vod-history", "menu to rail")
+    }
+
+    /// Settings: every control reachable top to bottom, a sheet opens and
+    /// closes back onto its button.
+    func testSettings() {
+        let app = launch(["-AeriaMode", "vod", "-AeriaScreenshotSection", "settings"])
+        press(.select); snap("nav-settings-top"); note(app, "settings", "click settings")
+        for i in 1...10 { press(.down, wait: 1); note(app, "settings", "down \(i)") }
+        snap("nav-settings-bottom")
+        for _ in 1...10 { press(.up, wait: 1) }
+        note(app, "settings", "back to top")
+        press(.down, wait: 1); press(.down, wait: 1); note(app, "settings", "on a row")
+        press(.select, wait: 3); snap("nav-settings-sheet"); note(app, "settings", "opened")
+        press(.menu, wait: 3); note(app, "settings", "menu closes the sheet")
+        press(.menu, wait: 2); note(app, "settings", "menu to rail")
     }
 
     // MARK: - TV Channels
@@ -128,8 +138,9 @@ final class NavigationAuditTests: XCTestCase {
         press(.down); note(app, "tv-live", "down to grid")
         press(.menu, wait: 2); note(app, "tv-live", "menu")
         press(.menu, wait: 2); note(app, "tv-live", "menu again")
-        for i in 1...4 { press(.down, wait: 1); note(app, "tv-live", "rail down \(i)") }
-        press(.select, wait: 5); snap("nav-tv-switched"); note(app, "tv-live", "switch clicked")
+        for i in 1...5 { press(.down, wait: 1); note(app, "tv-live", "rail down \(i)") }
+        press(.select, wait: 6); snap("nav-tv-switched"); note(app, "tv-live", "switch clicked")
+        press(.left, wait: 2); note(app, "tv-live", "left in movies & series")
     }
 
     /// TV search: a channel by name, play it, back.
