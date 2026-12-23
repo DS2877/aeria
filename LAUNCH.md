@@ -12,8 +12,6 @@ archive → submit).
 of copy to paste into App Store Connect (name, description, keywords, age-rating
 answers, App Privacy, review notes).
 
-👉 **[release/CHANGELOG-since-last-build.md](release/CHANGELOG-since-last-build.md)**
-— what changed since the last Mac build, and the one build risk to watch.
 
 ## Where things stand
 
@@ -25,12 +23,14 @@ answers, App Privacy, review notes).
 | Privacy & support pages | written (`docs/`) — publish via GitHub Pages, SUBMIT.md step 1 |
 | App icon + top-shelf art | committed; regenerate via `Tools/brand/` for freshness |
 | Privacy manifest | ✅ `PrivacyInfo.xcprivacy` for app + extension |
-| Demo library | public-domain films + Apple's HLS reference streams — reviewer needs no credentials |
-| Screenshots | 👤 capture from the Simulator (guidance in app-store-listing.md) |
-| TMDB token | 👤 run `Scripts/set-tmdb-token.sh` on the Mac before archiving |
+| Demo library | public-domain films + fictional channels, Apple's HLS reference streams — reviewer needs no credentials |
+| Screenshots | 👤 capture from TestFlight or the CI screenshot run (guidance in app-store-listing.md) |
+| TMDB token | 👤 `TMDB_READ_TOKEN` secret on the Xcode Cloud workflow (SUBMIT.md step 1) |
 
 ## Feature completeness
 
+Two modes — TV Channels and Movies & Series — each with its own sidebar, Home
+and search, chosen on a launch picker (or set in Settings → Start Up) ·
 Provider import (Xtream / M3U / XMLTV) · staged so the app is usable in ~1s ·
 name/season/language/quality/genre normalization · 3-phase disk cache + image
 cache · non-blocking onboarding · sidebar nav with two-column focus · Home

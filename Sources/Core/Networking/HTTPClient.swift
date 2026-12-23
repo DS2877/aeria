@@ -53,8 +53,10 @@ public struct HTTPClient: @unchecked Sendable {  // URLSession is thread-safe
             let (tempURL, response) = try await session.download(from: url)
             do {
                 try validateStatus(response)
-                let attrs = try? FileManager.default.attributesOfItem(atPath: tempURL.path)
-                if let size = attrs?[.size] as? Int, size > config.maxResponseBytes {
+                // `.fileSizeKey`, not `attributesOfItem` — the latter is a
+                // "required reason" file-timestamp API for App Store privacy.
+                let size = (try? tempURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+                if let size, size > config.maxResponseBytes {
                     throw ProviderError.badResponse
                 }
 

@@ -35,15 +35,21 @@ Entertainment, primary language English.
 > Connect with Xtream Codes or an M3U playlist URL. Your details are stored
 > securely on your Apple TV and are only ever sent to your provider.
 >
+> **Two apps in one**
+> Open TV Channels for live TV — a Home built around what's on right now on the
+> channels you watch, a guide you can preview from, and one click to tune in.
+> Open Movies & Series for everything on demand — ranked for you, browsable by
+> collection and genre, with resume and Up Next.
+>
 > **It cleans up the mess**
-> "SE | TV4 HD [1080p]" becomes "TV4". Episodes are matched into seasons.
+> "SE | Channel One HD [1080p]" becomes "Channel One", and the same channel listed
+> three times shows once, in its best quality. Episodes are matched into seasons.
 > Languages, subtitle tracks, quality and year are detected automatically.
 >
 > **Built for the Siri Remote**
-> A cinematic Home screen with Continue Watching and a "Tonight" rail. A TV guide
-> that's actually navigable. Movie and series pages with resume, favourites and
-> episode lists. The native Apple TV player, with subtitle and audio track
-> selection.
+> Continue Watching, Tonight, Starting Soon. Movie and series pages with resume,
+> favorites and episode lists. The native Apple TV player, with subtitle and audio
+> track selection.
 >
 > **Search the way you think**
 > Ask for "a scary movie with Swedish subtitles" or "something under two hours"
@@ -143,18 +149,18 @@ After Pages builds (~1 min), open all three URLs in a browser and confirm they r
 > It is the same category as a media player or a browser: neutral software,
 > user-supplied content.
 >
-> **Reviewing without credentials:** on the first screen, choose **"Try the demo"**.
-> This loads a built-in sample library whose titles and metadata are **public-domain
-> films** (Night of the Living Dead, Nosferatu, Metropolis, His Girl Friday, The
-> Stranger, …), with poster/backdrop/cast data from The Movie Database. When you
-> press Play, the stream is one of **Apple's public HLS reference clips** (the
-> "BipBop" test pattern) — this is deliberate: the demo is for exercising the app,
-> not for distributing films. It covers every screen — Home with the rotating hero
-> and shelves, Movies/Series browsing with genre filters and an A–Z index, Live TV,
-> the TV guide, natural-language search with visible filter chips, detail pages
-> with a cast rail and "More Like This", the channel schedule screen, Watch
-> History, Favorites, Personalize, Settings —
-> and plays content end to end via both the native player and the bundled decoder.
+> **Reviewing without credentials:** on the first screen, choose **"Try the demo"**,
+> then pick **TV Channels** or **Movies & Series** (switch any time from the bottom
+> of the sidebar, or press Menu on Home to return to the choice). The demo is a
+> built-in sample library: its films and series are **public-domain** titles
+> (Night of the Living Dead, Nosferatu, Metropolis, …) with poster/cast data from
+> The Movie Database, and its channels and TV guide are **fictional** ("Aurora 1",
+> "Arena Sport") — no real broadcaster or programme. Whatever you press Play on,
+> the stream is one of **Apple's public HLS reference clips** (the "BipBop" test
+> pattern): the demo exercises the app, it distributes nothing. It covers every
+> screen — both Homes, Live TV, the TV guide with preview, Movies/Series browsing
+> by genre and collection, natural-language search, detail pages, Favorites,
+> History, Settings — and plays end to end.
 >
 > **Privacy:** no account is required or offered. We operate no servers; nothing is
 > transmitted to us. Preferences, the library cache and watch progress are stored
@@ -185,13 +191,13 @@ series) so *Continue Watching*, *Because You Watched* and *Top Rated* all have
 content. The hero rotates every 9s — catch it on a title with a good backdrop
 (Metropolis, Nosferatu, The Stranger).
 
-1. **Home** — the rotating hero + "Top Rated" / genre shelves
-2. **Movie detail** — poster + backdrop, the cast rail, "More Like This"
-3. **Live TV** — the channel grid with now-playing lines
-4. **TV Guide** — the per-channel programme strips
-5. **Search** — a query with the interpreted filter chips showing
-6. (optional) **Channel detail** — "On now" + the "Later today" schedule
-7. (optional) **Personalize** — shows the privacy-forward options
+1. **The picker** — TV Channels / Movies & Series
+2. **Movies & Series Home** — the rotating hero + Top 10 / genre shelves
+3. **TV Channels Home** — the live banner + Recently Watched / Tonight
+4. **Movie detail** — poster + backdrop, the cast rail, "More Like This"
+5. **Movies** — genre tiles, quick picks, the For You grid
+6. **TV Guide** — with the preview window playing
+7. **Search** — a query with the interpreted filter chips showing
 
 A reviewer sees these before the demo, so lead with Home. Optional: a 15–30s
 app-preview video at the same resolution.

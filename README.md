@@ -15,9 +15,9 @@ Apple TV apps build only on **macOS + Xcode**. This repo contains all the source
 the Xcode project is generated from [`project.yml`](project.yml) by
 [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
-👉 First time: **[SETUP-MAC.md](SETUP-MAC.md)** (click-by-click).
-
-Day to day:
+Day to day nobody needs a Mac: every push is built and tested by GitHub Actions
+(`.github/workflows/build-and-test.yml`, with UI screenshots), and every push to
+`main` is built by Xcode Cloud and lands in TestFlight. Locally:
 
 ```bash
 git pull

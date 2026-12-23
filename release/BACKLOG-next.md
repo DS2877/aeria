@@ -1,7 +1,7 @@
 # Aeria+ — forward backlog (written for Claude Code, not for humans)
 
 Read this first when picking up work. It supersedes §5 of
-`release/SPRINT-2026-09-features.md` (which is partly stale) and records what is
+the old sprint notes (now removed from the repo) and records what is
 verified vs. not. The user is **not a developer**, develops on Windows, builds
 only on a Mac, and cannot compile here — so every change is blind until they
 build. Prefer small, additive, self-contained commits.
