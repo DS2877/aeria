@@ -22,7 +22,7 @@ struct SearchView: View {
                     "English series after 2018", "Something like Game of Thrones",
                     "Kids' movies", "Documentaries"]
         case .tv:
-            return ["SVT1", "Rapport", "Allsvenskan", "Melodifestivalen", "Sport", "Nyheter"]
+            return ["News", "Football", "Ice hockey", "Kids", "Documentaries", "Tonight's film"]
         }
     }
 

@@ -10,14 +10,14 @@ final class NormalizerTests: XCTestCase {
     func testChannelsAreCleaned() {
         let catalog = makeCatalog()
         let names = Set(catalog.channels.map(\.name))
-        XCTAssertTrue(names.contains("SVT1"))
-        XCTAssertTrue(names.contains("TV4"))
+        XCTAssertTrue(names.contains("Aurora 1"))
+        XCTAssertTrue(names.contains("Nova"))
         XCTAssertFalse(names.contains(where: { $0.contains("[") || $0.contains("1080") }))
     }
 
     func testChannelQualityDetected() {
         let catalog = makeCatalog()
-        let vsport = catalog.channels.first { $0.name.contains("V Sport") }
+        let vsport = catalog.channels.first { $0.name.contains("Arena Sport Premium") }
         XCTAssertEqual(vsport?.quality, .uhd)
     }
 

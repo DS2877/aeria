@@ -12,6 +12,26 @@
 
 set -e
 
+# ── TMDB token ───────────────────────────────────────────────────────────────
+# Posters, backdrops, ratings and descriptions come from TMDB. The token is
+# never committed: add it in App Store Connect → Xcode Cloud → the workflow →
+# Environment → Environment Variables as TMDB_READ_TOKEN (tick "Secret").
+# Written into the bundled-defaults file for this build only; never echoed.
+REPO_ROOT="${CI_PRIMARY_REPOSITORY_PATH:-$(cd "$(dirname "$0")/.." && pwd)}"
+if [ -n "$TMDB_READ_TOKEN" ]; then
+    {
+        echo 'import Foundation'
+        echo ''
+        echo '/// Written by ci_pre_xcodebuild.sh from the TMDB_READ_TOKEN secret.'
+        echo 'enum TMDBDefaults {'
+        printf '    static let readAccessToken = "%s"\n' "$TMDB_READ_TOKEN"
+        echo '}'
+    } > "$REPO_ROOT/Sources/App/TMDBDefaults.swift"
+    echo "ci_pre_xcodebuild: TMDB token written (${#TMDB_READ_TOKEN} chars)."
+else
+    echo "ci_pre_xcodebuild: warning: TMDB_READ_TOKEN not set — no TMDB artwork or ratings in this build." >&2
+fi
+
 if [ -z "$CI_BUILD_NUMBER" ]; then
     echo "ci_pre_xcodebuild: CI_BUILD_NUMBER unset (local build?) — leaving the version as-is."
     exit 0

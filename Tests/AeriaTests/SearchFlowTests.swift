@@ -56,9 +56,9 @@ final class SearchFlowTests: XCTestCase {
         await repo.load(Normalizer().normalize(MockCatalogData.rawCatalog()))
         let vm = SearchViewModel(repository: repo, engine: SearchEngine(),
                                  ai: AIService(mode: .onDeviceOnly), mode: .tv)
-        vm.query = "svt1"
+        vm.query = "aurora 1"
         await vm.liveSearch(vocabulary: .init())
-        XCTAssertTrue(vm.channels.contains { $0.name == "SVT1" },
+        XCTAssertTrue(vm.channels.contains { $0.name == "Aurora 1" },
                       "channels: \(vm.channels.map(\.name))")
     }
 
@@ -86,7 +86,7 @@ final class SearchFlowTests: XCTestCase {
         await repo.load(Normalizer().normalize(MockCatalogData.rawCatalog()))
         let vod = SearchViewModel(repository: repo, engine: SearchEngine(),
                                   ai: AIService(mode: .onDeviceOnly), mode: .vod)
-        vod.query = "svt1"
+        vod.query = "aurora 1"
         await vod.liveSearch(vocabulary: .init())
         XCTAssertTrue(vod.channels.isEmpty)
         XCTAssertTrue(vod.programmes.isEmpty)

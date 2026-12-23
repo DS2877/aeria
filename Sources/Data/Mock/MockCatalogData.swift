@@ -55,27 +55,29 @@ public enum MockCatalogData {
 
     // MARK: - Channels (messy names on purpose)
 
+    // Fictional channels only — no real broadcaster names, logos or shows,
+    // so the demo never suggests access to anyone's licensed content.
     static let channels: [RawChannel] = [
-        RawChannel(providerKey: "ch-svt1", displayName: "SE | SVT1 HD [1080p]", groupTitle: "Sweden | General", logo: nil, tvgID: "svt1.se", streamURL: "https://example.com/live/svt1.m3u8"),
-        RawChannel(providerKey: "ch-svt2", displayName: "SVT2.HD Sweden", groupTitle: "Sweden | General", logo: nil, tvgID: "svt2.se", streamURL: "https://example.com/live/svt2.m3u8"),
-        RawChannel(providerKey: "ch-tv4", displayName: "TV4 HD", groupTitle: "SE: Entertainment", logo: nil, tvgID: "tv4.se", streamURL: "https://example.com/live/tv4.m3u8"),
-        RawChannel(providerKey: "ch-tv4-2", displayName: "SE | TV4 FHD", groupTitle: "Sweden", logo: nil, tvgID: "tv4.se", streamURL: "https://example.com/live/tv4b.m3u8"),
-        RawChannel(providerKey: "ch-kanal5", displayName: "Kanal 5 [SE] 1080P", groupTitle: "Sweden | Entertainment", logo: nil, tvgID: "kanal5.se", streamURL: "https://example.com/live/kanal5.m3u8"),
-        RawChannel(providerKey: "ch-tv6", displayName: "TV6 SD", groupTitle: "Sweden", logo: nil, tvgID: "tv6.se", streamURL: "https://example.com/live/tv6.m3u8"),
-        RawChannel(providerKey: "ch-svtnyh", displayName: "SVT Nyheter HD", groupTitle: "News", logo: nil, tvgID: "svtnyheter.se", streamURL: "https://example.com/live/svtn.m3u8"),
-        RawChannel(providerKey: "ch-cnn", displayName: "US | CNN International FHD", groupTitle: "News", logo: nil, tvgID: "cnni.us", streamURL: "https://example.com/live/cnn.m3u8"),
-        RawChannel(providerKey: "ch-bbcnews", displayName: "UK: BBC NEWS HD", groupTitle: "News", logo: nil, tvgID: "bbcnews.uk", streamURL: "https://example.com/live/bbcnews.m3u8"),
-        RawChannel(providerKey: "ch-bbc1", displayName: "UK | BBC One HD", groupTitle: "United Kingdom | General", logo: nil, tvgID: "bbc1.uk", streamURL: "https://example.com/live/bbc1.m3u8"),
-        RawChannel(providerKey: "ch-eurosport", displayName: "Eurosport 1 HD Sweden", groupTitle: "Sport", logo: nil, tvgID: "eurosport1.se", streamURL: "https://example.com/live/euro1.m3u8"),
-        RawChannel(providerKey: "ch-vsport", displayName: "SE | V Sport Premium UHD", groupTitle: "Sweden | Sports", logo: nil, tvgID: "vsportpremium.se", streamURL: "https://example.com/live/vsport.m3u8"),
-        RawChannel(providerKey: "ch-natgeo", displayName: "National Geographic HD [MULTI]", groupTitle: "Documentary", logo: nil, tvgID: "natgeo", streamURL: "https://example.com/live/natgeo.m3u8"),
-        RawChannel(providerKey: "ch-discovery", displayName: "Discovery Channel FHD", groupTitle: "Documentary", logo: nil, tvgID: "discovery", streamURL: "https://example.com/live/disc.m3u8"),
-        RawChannel(providerKey: "ch-cartoon", displayName: "SE | Cartoon Network HD", groupTitle: "Sweden | Kids", logo: nil, tvgID: "cartoonnetwork.se", streamURL: "https://example.com/live/cn.m3u8"),
-        RawChannel(providerKey: "ch-disney", displayName: "Disney Channel HD", groupTitle: "Kids", logo: nil, tvgID: "disneychannel", streamURL: "https://example.com/live/disney.m3u8"),
-        RawChannel(providerKey: "ch-mtv", displayName: "MTV 00s HD", groupTitle: "Music", logo: nil, tvgID: "mtv00s", streamURL: "https://example.com/live/mtv.m3u8"),
-        RawChannel(providerKey: "ch-nrk1", displayName: "NO | NRK1 HD", groupTitle: "Norway | General", logo: nil, tvgID: "nrk1.no", streamURL: "https://example.com/live/nrk1.m3u8"),
-        RawChannel(providerKey: "ch-dr1", displayName: "DK | DR1 HD", groupTitle: "Denmark | General", logo: nil, tvgID: "dr1.dk", streamURL: "https://example.com/live/dr1.m3u8"),
-        RawChannel(providerKey: "ch-yle", displayName: "FI | YLE TV1 HD", groupTitle: "Finland | General", logo: nil, tvgID: "yletv1.fi", streamURL: "https://example.com/live/yle1.m3u8"),
+        RawChannel(providerKey: "ch-aurora1", displayName: "SE | Aurora 1 HD [1080p]", groupTitle: "Sweden | General", logo: nil, tvgID: "aurora1.se", streamURL: "https://example.com/live/ch-aurora1.m3u8"),
+        RawChannel(providerKey: "ch-aurora2", displayName: "Aurora2.HD Sweden", groupTitle: "Sweden | General", logo: nil, tvgID: "aurora2.se", streamURL: "https://example.com/live/ch-aurora2.m3u8"),
+        RawChannel(providerKey: "ch-nova", displayName: "Nova HD", groupTitle: "SE: Entertainment", logo: nil, tvgID: "nova.se", streamURL: "https://example.com/live/ch-nova.m3u8"),
+        RawChannel(providerKey: "ch-nova-2", displayName: "SE | Nova FHD", groupTitle: "Sweden", logo: nil, tvgID: "nova.se", streamURL: "https://example.com/live/ch-nova-2.m3u8"),
+        RawChannel(providerKey: "ch-kanalnorr", displayName: "Kanal Norr [SE] 1080P", groupTitle: "Sweden | Entertainment", logo: nil, tvgID: "kanalnorr.se", streamURL: "https://example.com/live/ch-kanalnorr.m3u8"),
+        RawChannel(providerKey: "ch-polar6", displayName: "Polar 6 SD", groupTitle: "Sweden", logo: nil, tvgID: "polar6.se", streamURL: "https://example.com/live/ch-polar6.m3u8"),
+        RawChannel(providerKey: "ch-auroranews", displayName: "Aurora Nyheter HD", groupTitle: "News", logo: nil, tvgID: "auroranyheter.se", streamURL: "https://example.com/live/ch-auroranews.m3u8"),
+        RawChannel(providerKey: "ch-liberty", displayName: "US | Liberty News International FHD", groupTitle: "News", logo: nil, tvgID: "libertynews.us", streamURL: "https://example.com/live/ch-liberty.m3u8"),
+        RawChannel(providerKey: "ch-albionnews", displayName: "UK: Albion NEWS HD", groupTitle: "News", logo: nil, tvgID: "albionnews.uk", streamURL: "https://example.com/live/ch-albionnews.m3u8"),
+        RawChannel(providerKey: "ch-albion1", displayName: "UK | Albion One HD", groupTitle: "United Kingdom | General", logo: nil, tvgID: "albion1.uk", streamURL: "https://example.com/live/ch-albion1.m3u8"),
+        RawChannel(providerKey: "ch-arena1", displayName: "Arena Sport 1 HD Sweden", groupTitle: "Sport", logo: nil, tvgID: "arenasport1.se", streamURL: "https://example.com/live/ch-arena1.m3u8"),
+        RawChannel(providerKey: "ch-arenapremium", displayName: "SE | Arena Sport Premium UHD", groupTitle: "Sweden | Sports", logo: nil, tvgID: "arenapremium.se", streamURL: "https://example.com/live/ch-arenapremium.m3u8"),
+        RawChannel(providerKey: "ch-terra", displayName: "Terra Explorer HD [MULTI]", groupTitle: "Documentary", logo: nil, tvgID: "terra", streamURL: "https://example.com/live/ch-terra.m3u8"),
+        RawChannel(providerKey: "ch-odyssey", displayName: "Odyssey Channel FHD", groupTitle: "Documentary", logo: nil, tvgID: "odyssey", streamURL: "https://example.com/live/ch-odyssey.m3u8"),
+        RawChannel(providerKey: "ch-juniper", displayName: "SE | Juniper Kids HD", groupTitle: "Sweden | Kids", logo: nil, tvgID: "juniper.se", streamURL: "https://example.com/live/ch-juniper.m3u8"),
+        RawChannel(providerKey: "ch-pixie", displayName: "Pixie Channel HD", groupTitle: "Kids", logo: nil, tvgID: "pixie", streamURL: "https://example.com/live/ch-pixie.m3u8"),
+        RawChannel(providerKey: "ch-echo", displayName: "Echo 00s HD", groupTitle: "Music", logo: nil, tvgID: "echo00s", streamURL: "https://example.com/live/ch-echo.m3u8"),
+        RawChannel(providerKey: "ch-fjord1", displayName: "NO | Fjord 1 HD", groupTitle: "Norway | General", logo: nil, tvgID: "fjord1.no", streamURL: "https://example.com/live/ch-fjord1.m3u8"),
+        RawChannel(providerKey: "ch-kyst1", displayName: "DK | Kyst 1 HD", groupTitle: "Denmark | General", logo: nil, tvgID: "kyst1.dk", streamURL: "https://example.com/live/ch-kyst1.m3u8"),
+        RawChannel(providerKey: "ch-taiga1", displayName: "FI | Taiga 1 HD", groupTitle: "Finland | General", logo: nil, tvgID: "taiga1.fi", streamURL: "https://example.com/live/ch-taiga1.m3u8"),
     ]
 
     // MARK: - Movies
@@ -165,17 +167,20 @@ public enum MockCatalogData {
         }
 
         return
-            slots("svt1.se", ["Gomorron Sverige", "Rapport", "Go'kväll", "Uppdrag granskning", "Aktuellt", "Dokument inifrån"]) +
-            slots("svt2.se", ["Vetenskapens värld", "Nordisk krimi", "Babel", "Sportnytt", "Fråga doktorn", "Kulturstudion"]) +
-            slots("tv4.se", ["Nyhetsmorgon", "Efter fem", "Nyheterna", "Bäst i test", "Farmen", "Brottsjournalen"]) +
-            slots("kanal5.se", ["The Simpsons", "Friends", "Long Way Up", "MasterChef", "Alone", "Gordon Ramsay's 24 Hours to Hell"]) +
-            slots("tv6.se", ["How I Met Your Mother", "Brooklyn Nine-Nine", "NCIS", "Family Guy", "Robot Chicken", "American Dad"]) +
-            slots("bbc1.uk", ["Breakfast", "Bargain Hunt", "BBC News at One", "EastEnders", "Planet Earth III", "Match of the Day"]) +
-            slots("bbcnews.uk", ["BBC News", "Business Today", "HARDtalk", "The Context", "Newsnight", "The World Tonight"]) +
-            slots("cnni.us", ["CNN Newsroom", "Connect the World", "Amanpour", "Quest Means Business", "The Lead", "Anderson Cooper 360"]) +
-            slots("natgeo", ["Car SOS", "Air Crash Investigation", "Drain the Oceans", "Cosmos", "Wicked Tuna", "Science of Stupid"]) +
-            slots("discovery", ["How It's Made", "Gold Rush", "Deadliest Catch", "MythBusters", "Street Outlaws", "Expedition Unknown"]) +
-            slots("eurosport1.se", ["Cycling: Giro Stage 12", "Snooker", "Tennis: ATP Highlights", "Athletics", "Motorsport", "Ski Classics"]) +
-            slots("nrk1.no", ["Dagsrevyen", "Norge Rundt", "Nytt på nytt", "Beat for Beat", "Debatten", "Kveldsnytt"])
+            slots("aurora1.se", ["Morgonstudion", "Nyheterna", "Kvällsmagasinet", "Granskarna", "Nyheter 21", "Dokumentären"]) +
+            slots("aurora2.se", ["Vetenskapsmagasinet", "Nordiska deckare", "Bokprogrammet", "Sportsammandrag", "Doktorn svarar", "Kulturkvällen"]) +
+            slots("nova.se", ["Frukost-tv", "Eftermiddag", "Nyheterna", "Testpanelen", "Gården", "Brottsfallen"]) +
+            slots("kanalnorr.se", ["Family Hour", "The Flat Share", "Long Road North", "Kitchen Champions", "Alone in the Wild", "Restaurant Rescue"]) +
+            slots("polar6.se", ["City Precinct", "Harbour Patrol", "Animated Hour", "Short Stories", "Comedy Club", "Weekend Movie"]) +
+            slots("auroranyheter.se", ["Nyheter", "Ekonominytt", "Väder", "Nyheter", "Sport", "Nyheter"]) +
+            slots("albion1.uk", ["Breakfast", "Antique Hunters", "News at One", "The Square", "Wild Planet", "Football Highlights"]) +
+            slots("albionnews.uk", ["News", "Business Today", "Hard Questions", "The Context", "Evening Report", "The World Tonight"]) +
+            slots("libertynews.us", ["Newsroom", "World Desk", "Global Interview", "Markets Today", "The Lead Story", "Prime Time"]) +
+            slots("terra", ["Classic Car Rescue", "Air Investigation", "Ocean Deep", "Cosmos Explained", "Deep Sea Fishing", "Science Fails"]) +
+            slots("odyssey", ["How Things Are Made", "Gold Hunters", "Arctic Fishermen", "Myth Testers", "Street Racers", "Lost Expeditions"]) +
+            slots("arenasport1.se", ["Cycling: Stage 12", "Snooker", "Tennis Highlights", "Athletics", "Motorsport", "Cross-Country Skiing"]) +
+            slots("arenapremium.se", ["Football: Matchday Live", "Ice Hockey Live", "Handball", "The Studio", "Golf", "Highlights"]) +
+            slots("juniper.se", ["Morning Cartoons", "Puppet Theatre", "Adventure Island", "Animal Friends", "Story Time", "Kids News"]) +
+            slots("fjord1.no", ["Dagsnytt", "Landet rundt", "Quiz Night", "Music Quiz", "Debatt", "Nattnytt"])
     }
 }
