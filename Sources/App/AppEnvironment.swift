@@ -764,6 +764,15 @@ public final class AppEnvironment {
         }
     }
 
+    /// History → Clear: everywhere that ranks "your regulars" forgets them.
+    public func clearChannelHistory() {
+        channelHistory.clear()
+        Task {
+            await repository.setRecentChannels([])
+            channelHistoryRevision += 1
+        }
+    }
+
     /// Bumped when a channel is watched (the TV Home's Recently Watched).
     public private(set) var channelHistoryRevision = 0
 

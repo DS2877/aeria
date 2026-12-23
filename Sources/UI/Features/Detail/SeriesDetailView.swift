@@ -55,7 +55,7 @@ struct SeriesDetailView: View {
         notFound = found == nil && env.catalogComplete
         guard let found else { return }
         series = found
-        selectedSeason = resumeEpisode(in: found)?.seasonNumber ?? found.seasons.first?.number
+        selectedSeason = defaultSeason(for: found)
         // The provider's description / backdrop when the list left them out.
         Task { @MainActor in
             if await env.ensureDetails(series: found),
@@ -81,8 +81,7 @@ struct SeriesDetailView: View {
             loadingEpisodes = false
             if let withEpisodes, !Task.isCancelled {
                 series = withEpisodes
-                selectedSeason = resumeEpisode(in: withEpisodes)?.seasonNumber
-                    ?? withEpisodes.seasons.first?.number
+                selectedSeason = defaultSeason(for: withEpisodes)
             }
         }
         related = await relatedPicks
@@ -104,10 +103,21 @@ struct SeriesDetailView: View {
                                        posterURL: $0.posterURL, isSeries: true) }
     }
 
-    /// The very first episode — first season by number, first episode by number.
+    /// Seasons in watching order: 1, 2, 3 … with Season 0 (specials) last.
+    private func watchingOrder(_ seasons: [Season]) -> [Season] {
+        seasons.sorted { ($0.number == 0 ? Int.max : $0.number) < ($1.number == 0 ? Int.max : $1.number) }
+    }
+
+    /// The season a page opens on: where you are, else the first real one.
+    private func defaultSeason(for series: Series) -> Int? {
+        resumeEpisode(in: series)?.seasonNumber
+            ?? nextUnwatchedEpisode(in: series)?.seasonNumber
+            ?? watchingOrder(series.seasons).first?.number
+    }
+
+    /// The very first episode — first real season, first episode by number.
     private func firstEpisode(in series: Series) -> Episode? {
-        series.seasons
-            .sorted { $0.number < $1.number }
+        watchingOrder(series.seasons)
             .compactMap { $0.episodes.min(by: { $0.episodeNumber < $1.episodeNumber }) }
             .first
     }
@@ -115,8 +125,7 @@ struct SeriesDetailView: View {
     /// What the primary button should play when nothing is mid-watch: the first
     /// unwatched episode after the latest finished one, else the very first.
     private func nextUnwatchedEpisode(in series: Series) -> Episode? {
-        let ordered = series.seasons
-            .sorted { $0.number < $1.number }
+        let ordered = watchingOrder(series.seasons)
             .flatMap { $0.episodes.sorted { $0.episodeNumber < $1.episodeNumber } }
         guard !ordered.isEmpty else { return nil }
         let lastFinishedIdx = ordered.lastIndex {
@@ -126,17 +135,19 @@ struct SeriesDetailView: View {
         return idx + 1 < ordered.count ? ordered[idx + 1] : ordered.first
     }
 
-    /// The most recently-watched, not-yet-finished episode of this series.
+    /// The episode to resume — only when the *latest* thing watched in this
+    /// series is unfinished (Home's Continue Watching rule). An episode
+    /// abandoned before later ones were finished isn't offered.
     private func resumeEpisode(in series: Series?) -> Episode? {
         guard let series else { return nil }
-        return series.seasons
+        let latest = series.seasons
             .flatMap(\.episodes)
-            .compactMap { ep -> (episode: Episode, watched: Date)? in
-                guard let p = env.watchProgress.progress(for: ep.id), p.isResumable else { return nil }
-                return (ep, p.updatedAt)
+            .compactMap { ep -> (episode: Episode, progress: WatchProgress)? in
+                env.watchProgress.progress(for: ep.id).map { (ep, $0) }
             }
-            .max { $0.watched < $1.watched }?
-            .episode
+            .max { $0.progress.updatedAt < $1.progress.updatedAt }
+        guard let latest, latest.progress.isResumable else { return nil }
+        return latest.episode
     }
 
     @ViewBuilder
@@ -299,7 +310,7 @@ struct SeriesDetailView: View {
         VStack(alignment: .leading, spacing: Metrics.space3) {
             // Heading: "Season 2  ·  10 episodes" + the season toggle, right-aligned.
             HStack(alignment: .center, spacing: Metrics.space2) {
-                Text(season.map { "Season \($0.number)" } ?? "Episodes")
+                Text(season.map { $0.number == 0 ? "Specials" : "Season \($0.number)" } ?? "Episodes")
                     .font(.dsSectionHeader)
                     .foregroundStyle(Palette.textPrimary)
                 if let season, !season.episodes.isEmpty {
@@ -371,11 +382,11 @@ struct SeriesDetailView: View {
     private func seasonSelector(_ series: Series) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Metrics.space2) {
-                ForEach(series.seasons) { season in
+                ForEach(watchingOrder(series.seasons)) { season in
                     Button {
                         selectedSeason = season.number
                     } label: {
-                        Text("Season \(season.number)")
+                        Text(season.number == 0 ? "Specials" : "Season \(season.number)")
                     }
                     .buttonStyle(SeasonButtonStyle(isSelected: season.number == selectedSeason))
                     .accessibilityAddTraits(season.number == selectedSeason ? [.isButton, .isSelected] : .isButton)

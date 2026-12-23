@@ -191,9 +191,11 @@ struct SidebarShell: View {
             // A Top Shelf deep link lands here — Home owns the nav stack that
             // shows detail screens.
             if route != nil {
+                // Home shows it; focus goes into the content (not the rail,
+                // which would expand and dim the page that's opening).
                 selection = .home
                 visited.insert(.home)
-                focusedItem = .home
+                diveToken &+= 1
             }
         }
     }

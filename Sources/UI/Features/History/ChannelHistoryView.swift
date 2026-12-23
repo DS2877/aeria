@@ -62,13 +62,16 @@ struct ChannelHistoryView: View {
         .liveChannelPlayer($watching)
         .alert("Clear recently watched channels?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive) {
-                env.channelHistory.clear()
+                env.clearChannelHistory()
                 channels = []
             }
             Button("Cancel", role: .cancel) {}
         }
-        // Reload when you come back from watching (a new channel moves to the top).
-        .task(id: watching == nil) { if watching == nil { await reload() } }
+        // A channel watched anywhere (here, Home, Live TV, the Guide) moves to
+        // the top; the library landing fills a first, empty visit.
+        .task(id: "\(env.channelHistoryRevision)-\(env.catalogRevision)-\(watching == nil)") {
+            if watching == nil { await reload() }
+        }
     }
 
     private func reload() async {

@@ -532,7 +532,8 @@ public final class HomeViewModel {
             var built: [HomeRow] = []
             var excluded: Set<CatalogID> = []
             for anchor in mostRecentWatchedAnchors(progress: progress, catalog: catalog,
-                                                       limit: Self.becauseYouWatchedAnchorLimit) {
+                                                       limit: Self.becauseYouWatchedAnchorLimit,
+                                                       resume: points) {
                 let cards = similarTitles(toGenres: anchor.genres, excluding: anchor.id,
                                           movies: moviesByRecency, series: seriesByRecency, limit: 20)
                     .filter { !excluded.contains($0.id) }
@@ -702,10 +703,14 @@ public final class HomeViewModel {
         formatter.dateFormat = "HH:mm"
 
         var items: [TonightItem] = []
+        var seenProgrammes: Set<String> = []
         for channel in channels {
             guard let epgID = channel.epgID, epg[epgID] != nil else { continue }
             for event in epg.events(forChannel: epgID, in: window).prefix(3) {
-                items.append(TonightItem(id: event.id, channelID: channel.id,
+                // Feeds of one channel can share a guide id — the id must
+                // still be unique, and the programme listed once.
+                guard seenProgrammes.insert(event.id).inserted else { continue }
+                items.append(TonightItem(id: "\(channel.id.rawValue)|\(event.id)", channelID: channel.id,
                                          time: formatter.string(from: event.start),
                                          programTitle: event.title, channelName: channel.name,
                                          isLiveNow: event.isLive(at: now)))
@@ -750,12 +755,20 @@ public final class HomeViewModel {
     /// Multiple resume points for the same series (different episodes) count
     /// once, at their most recent watch.
     nonisolated static func mostRecentWatchedAnchors(
-        progress: [WatchProgress], catalog: Catalog, limit: Int
+        progress: [WatchProgress], catalog: Catalog, limit: Int, resume: [ResumePoint] = []
     ) -> [(id: CatalogID, title: String, genres: [Genre])] {
         let moviesByID = Dictionary(catalog.movies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let seriesByID = Dictionary(catalog.series.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var seriesByEpisode: [CatalogID: Series] = [:]
         for s in catalog.series {
             for season in s.seasons { for e in season.episodes { seriesByEpisode[e.id] = s } }
+        }
+        // The app's catalog holds series as shells (no season tree): the
+        // resume points already name each episode's show.
+        for point in resume where point.isSeries {
+            if seriesByEpisode[point.itemID] == nil, let s = seriesByID[point.containerID] {
+                seriesByEpisode[point.itemID] = s
+            }
         }
         var seen: Set<CatalogID> = []
         var anchors: [(id: CatalogID, title: String, genres: [Genre])] = []

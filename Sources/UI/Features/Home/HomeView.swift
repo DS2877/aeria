@@ -4,6 +4,8 @@ struct HomeView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(SectionModels.self) private var models
     @Environment(\.appMode) private var mode
+    /// False while another section is on show (this one stays mounted).
+    @Environment(\.isEnabled) private var isEnabled
     /// A handle on the shared model — the store owns it, so leaving and
     /// returning to Home doesn't rebuild the screen.
     @State private var model: HomeViewModel?
@@ -121,14 +123,14 @@ struct HomeView: View {
         }
         // TV Home shows what's on *now*: re-shape when the featured programme
         // ends, and at least every five minutes, while it's the screen on show.
-        .task(id: mode) {
-            guard mode == .tv else { return }
+        .task(id: "\(mode)-\(isEnabled)") {
+            guard mode == .tv, isEnabled else { return }
             while !Task.isCancelled {
                 let soonest = model?.content.liveHeroes.map(\.stop).min() ?? .distantFuture
                 let wait = min(max(soonest.timeIntervalSinceNow + 2, 20), 300)
                 try? await Task.sleep(for: .seconds(wait))
                 guard !Task.isCancelled else { return }
-                if path.isEmpty { await model?.rebuild() }
+                if path.isEmpty, playback == nil, watching == nil { await model?.rebuild() }
             }
         }
         .onChange(of: environment.metadataRevision) { _, _ in
@@ -141,17 +143,24 @@ struct HomeView: View {
     /// fires once when you come back from playback, not while you're still deep
     /// in a detail screen scrubbing through something.
     private var watchRevisionAtRoot: Int {
-        path.isEmpty ? environment.watchProgress.revision : -1
+        isOnShow ? environment.watchProgress.revision : -1
+    }
+
+    /// Home is the screen in front of you: its section is selected, nothing is
+    /// pushed on it and no player is up. Progress reports while a film plays
+    /// would otherwise re-shape Home underneath every few seconds.
+    private var isOnShow: Bool {
+        isEnabled && path.isEmpty && playback == nil && watching == nil
     }
 
     /// Channels watched, but only while the TV Home is the visible screen —
     /// it reshapes once you're back from the player.
     private var channelsWatchedAtRoot: Int {
-        path.isEmpty ? environment.channelHistoryRevision : -1
+        isOnShow ? environment.channelHistoryRevision : -1
     }
 
     private var favoritesRevisionAtRoot: Int {
-        path.isEmpty ? environment.favorites.revision : -1
+        isOnShow ? environment.favorites.revision : -1
     }
 
     /// Changes when the shape of the screen changes (skeleton ↔ content, or a

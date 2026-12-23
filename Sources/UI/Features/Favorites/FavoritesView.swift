@@ -93,7 +93,8 @@ struct FavoritesView: View {
         // Keyed on the *set* of favourites, so it reloads when you heart or
         // unheart something (including on a detail screen) and stays put —
         // scroll and focus intact — when you simply come back from one.
-        .task(id: env.favorites.revision) { await reload() }
+        // Also when the library lands (a first visit mid-import found nothing).
+        .task(id: "\(env.favorites.revision)-\(env.catalogRevision)") { await reload() }
     }
 
     /// The very first card on the screen — where a sidebar click lands.

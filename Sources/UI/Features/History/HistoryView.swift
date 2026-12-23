@@ -4,6 +4,7 @@ import SwiftUI
 /// row to remove it; "Clear All" wipes the lot (and the Continue Watching row).
 struct HistoryView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.isEnabled) private var isEnabled
     @State private var groups: [HistoryGroup] = []
     @State private var path: [AppRoute] = []
     @State private var confirmClear = false
@@ -71,7 +72,14 @@ struct HistoryView: View {
         }
         // Keyed on what's actually been watched — so playing something updates
         // the list, and merely returning from a detail screen doesn't.
-        .task(id: env.watchProgress.revision) { await reload() }
+        // Only while this is the screen on show (hidden sections stay mounted),
+        // and not while its own player is up — every progress report would
+        // otherwise re-query the whole list underneath. A library that loaded
+        // after a first, empty visit is picked up too.
+        .task(id: playback == nil && isEnabled ? "\(env.watchProgress.revision)-\(env.catalogRevision)" : "paused") {
+            guard playback == nil, isEnabled else { return }
+            await reload()
+        }
         .fullScreenCover(item: $playback) { item in
             PlayerScreen(
                 item: item,

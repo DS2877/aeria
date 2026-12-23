@@ -119,6 +119,7 @@ public final class SearchViewModel {
                 .map { SearchResult(item: .channel($0), score: 1) }
         case .vod:
             var vodIntent = parsed
+            vodIntent.kinds = vodIntent.kinds.filter { $0 == .movie || $0 == .series }
             if vodIntent.kinds.isEmpty { vodIntent.kinds = [.movie, .series] }
             found = await repository.search(vodIntent, limit: 150)
                 .filter { if case .channel = $0.item { return false } else { return true } }
