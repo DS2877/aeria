@@ -94,3 +94,22 @@ Allvarligast: sökningen hittar inte kanaler, söker inte i TV-tablån, förstå
 inte svenska och visar inget förrän man tryckt Klar. Kanaler kräver två klick
 för att börja titta. Appen förblir på engelska (beslut). Övrigt
 åtgärdat i omgång 1–3; navigering, spelare och hemskärm är redan rättade.
+
+---
+
+## Final pre-launch pass (2026-12-23)
+
+| # | Finding | Kind | Status |
+|---|---|---|---|
+| F1 | Xcode Cloud builds shipped an **empty TMDB token** (it only existed in the owner's local, skip-worktree file) — TestFlight and the review build had no TMDB posters, backdrops, ratings or descriptions. | Release blocker | Fixed: `ci_pre_xcodebuild.sh` writes it from the `TMDB_READ_TOKEN` workflow secret (owner adds it once — SUBMIT.md §1) |
+| F2 | The demo library showed **real broadcasters and copyrighted shows** (SVT, TV4, BBC, CNN, Disney, MTV, Eurosport; The Simpsons, Friends, NCIS…) — reads as "access to licensed channels", the classic IPTV rejection. | Review risk | Fixed: fictional channels + generic programme names; films stay public-domain |
+| F3 | TV search examples named real channels and events. | Review risk | Fixed |
+| F4 | Same channel listed several times ("TV4 HD", "SE \| TV4 FHD"). | UX | Fixed: one tile per channel, best quality (FHD › HD › 4K › SD) |
+| F5 | No refresh after the app sat suspended (Apple TV keeps apps for days) — the guide runs dry, "on now" goes stale. | Bug | Fixed: refresh what's due on return; re-shape after 15 min away |
+| F6 | A dead live channel left you on an error with only Close. | UX | Fixed: Previous / Next Channel on the error |
+| F7 | Removing a provider was one click, no confirmation. | UX | Fixed |
+| F8 | No way to skip the TV / Movies picker. | UX | Fixed: Settings → Start Up |
+| F9 | Market-only provider groups ("Sweden") became filter chips. | UX | Fixed: → General |
+| F10 | `attributesOfItem` (required-reason file-timestamp API) without a privacy-manifest reason. | Review risk | Fixed: `.fileSizeKey` |
+| F11 | Picker cards gave no sense of what's inside. | Polish | Fixed: "20 channels", "27 movies · 4 series" |
+| F12 | Stale hand-over / sprint / Mac-setup docs, an outdated submission guide and listing. | Housekeeping | Removed / rewritten |
