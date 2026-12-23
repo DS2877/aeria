@@ -68,7 +68,14 @@ public final class AppEnvironment {
     /// loading in the background after the app became interactive.
     public private(set) var catalogComplete = false
     /// Bumps every time the background load finishes — views observe it to refresh.
-    public private(set) var catalogRevision = 0
+    public private(set) var catalogRevision = 0 {
+        didSet { if !channelsOnlyChange { vodRevision = catalogRevision } }
+    }
+    /// Follows `catalogRevision` except when only channels / the guide were
+    /// refreshed — the Movies and Series grids watch this one, so a 6-hourly
+    /// channel refresh doesn't reload them and lose your place.
+    public private(set) var vodRevision = 0
+    private var channelsOnlyChange = false
     /// Bumps as the background TMDB sweep lands batches of ratings/artwork.
     /// Only Home observes this (for the "Top Rated" row).
     public private(set) var metadataRevision = 0
@@ -460,9 +467,11 @@ public final class AppEnvironment {
                 guard !Task.isCancelled,
                       self.providers.activeConfiguration?.id == providerID else { return }
                 try await writer.finish()
-                await self.applyPreferences()
+                await self.applyPreferences(bumpRevision: false)
                 self.vocabulary = await self.repository.searchVocabulary()
+                self.channelsOnlyChange = !parts.contains(.vod)
                 self.catalogRevision += 1
+                self.channelsOnlyChange = false
                 AppLog.app.info("Catalog refreshed in the background (parts \(parts.rawValue, privacy: .public)).")
             } catch {
                 AppLog.provider.notice("Background refresh failed; keeping the existing catalog.")
@@ -748,9 +757,15 @@ public final class AppEnvironment {
         channelHistory.record(id)
         Task {
             await repository.setRecentChannels(channelHistory.recent())
-            catalogRevision += 1
+            // Not `catalogRevision`: that reloads every list — Live TV would
+            // reshuffle under you as you come back from the channel, and the
+            // film grids would lose their place. Only the TV Home listens.
+            channelHistoryRevision += 1
         }
     }
+
+    /// Bumped when a channel is watched (the TV Home's Recently Watched).
+    public private(set) var channelHistoryRevision = 0
 
     /// "Mark as Watched" from a Continue Watching card — records a finished entry
     /// so the item drops out (a series advances to its next episode).

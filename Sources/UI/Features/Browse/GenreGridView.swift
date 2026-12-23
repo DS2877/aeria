@@ -50,7 +50,7 @@ struct GenreGridView: View {
         .appThemeBackground()
         // Reloads on first appearance and whenever the catalog changes underneath
         // it (a background refresh finishing, a provider switch).
-        .task(id: env.catalogRevision) { await reload() }
+        .task(id: env.vodRevision) { await reload() }
     }
 
     private func poster(_ card: BrowseCard) -> some View {

@@ -266,11 +266,22 @@ public final class VLCPlayerModel {
         }
     }
 
+    /// VLC reports a dropped network stream as "ended" too, and sends
+    /// "stopped" after an error — so only a stop near the real end counts as
+    /// finishing (and only once); anything earlier is a failure, not a
+    /// watched film.
     private func handleEnded() {
-        guard !item.isLive else { return }
+        guard !item.isLive, !hasFinished else { return }
+        if case .failed = state { return }
+        if duration > 0, position < duration - 60, position < duration * 0.95 {
+            fail(.streamUnavailable)
+            return
+        }
+        hasFinished = true
         if duration > 0 { onProgress(item, duration, duration) }
         onFinished?()
     }
+    private var hasFinished = false
 
     private func fail(_ error: ProviderError) {
         loadTimeout?.cancel()

@@ -11,6 +11,9 @@ struct VLCPlayerScreen: View {
     let onProgress: @MainActor (CatalogID, ContentKind, Double, Double) -> Void
     /// Replaces the default "close at the end" — the host rolls into Up Next.
     var onFinished: (@MainActor () -> Void)? = nil
+    /// Live: change channel (−1 / +1). ← / → on the remote, and buttons on the
+    /// error screen.
+    var onZap: (@MainActor (Int) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var model: VLCPlayerModel?
@@ -39,7 +42,17 @@ struct VLCPlayerScreen: View {
                 if case .failed(let error) = model.state {
                     VStack(spacing: Metrics.space3) {
                         ErrorStateView(error: error, onRetry: nil, onEditProvider: nil)
-                        Button("Close") { dismiss() }.buttonStyle(PrimaryButtonStyle())
+                        HStack(spacing: Metrics.space2) {
+                            if let onZap {
+                                Button { onZap(-1) } label: { Label("Previous Channel", systemImage: "chevron.down") }
+                                    .buttonStyle(SecondaryButtonStyle())
+                                Button { onZap(1) } label: { Label("Next Channel", systemImage: "chevron.up") }
+                                    .buttonStyle(PrimaryButtonStyle())
+                                Button("Close") { dismiss() }.buttonStyle(SecondaryButtonStyle())
+                            } else {
+                                Button("Close") { dismiss() }.buttonStyle(PrimaryButtonStyle())
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.black.opacity(0.96))
@@ -83,8 +96,8 @@ struct VLCPlayerScreen: View {
         .onMoveCommand { direction in
             flashControls()
             switch direction {
-            case .left:  scrub(by: -1)
-            case .right: scrub(by: 1)
+            case .left:  if item.isLive, let onZap { onZap(-1) } else { scrub(by: -1) }
+            case .right: if item.isLive, let onZap { onZap(1) } else { scrub(by: 1) }
             case .up:    if hasTracks || !item.isLive { showTracks = true }
             default:     break
             }
@@ -102,6 +115,8 @@ struct VLCPlayerScreen: View {
             if case .failed = state {} else { surfaceFocused = true }
         }
         .onAppear {
+            // Coming back from the options sheet: the player is still running.
+            guard model == nil else { surfaceFocused = true; return }
             let m = VLCPlayerModel(item: item,
                                    preferredAudio: preferredAudio,
                                    preferredSubtitle: preferredSubtitle) { played, position, duration in
@@ -114,6 +129,8 @@ struct VLCPlayerScreen: View {
             flashControls()
         }
         .onDisappear {
+            // The options sheet covering us isn't leaving the player.
+            guard !showTracks else { return }
             hideWorkItem?.cancel()
             seekCommitWork?.cancel()
             model?.teardown()

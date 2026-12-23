@@ -48,8 +48,8 @@ struct VODBrowseView: View {
             // — don't re-query. (A visit made mid-import loaded a partial
             // library, so a newer revision does need a refresh.)
             let key: SectionModels.SectionKey = kind == .movies ? .movies : .series
-            guard models.needsLoad(key, revision: env.catalogRevision) else { return }
-            let revision = env.catalogRevision
+            guard models.needsLoad(key, revision: env.vodRevision) else { return }
+            let revision = env.vodRevision
             await shared.start()
             // Only after it finished — leaving mid-load must not mark it done.
             guard !Task.isCancelled else { return }
@@ -61,7 +61,7 @@ struct VODBrowseView: View {
             // changed. Keep the grid — and the focus — exactly as it was.
             if atRoot { model?.refreshProgress() }
         }
-        .onChange(of: env.catalogRevision) { _, revision in
+        .onChange(of: env.vodRevision) { _, revision in
             // Coalesced (280 ms) — the revision bumps repeatedly during import.
             models.markLoaded(kind == .movies ? .movies : .series, revision: revision)
             model?.scheduleReload(refreshFacets: true)

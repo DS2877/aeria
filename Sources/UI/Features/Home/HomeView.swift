@@ -112,6 +112,10 @@ struct HomeView: View {
                 if let model { prefetchArtwork(model) }
             }
         }
+        .onChange(of: channelsWatchedAtRoot) { _, _ in
+            guard mode == .tv else { return }
+            Task { await model?.rebuild() }
+        }
         .onChange(of: environment.clockRevision) { _, _ in
             Task { await model?.rebuild() }
         }
@@ -138,6 +142,12 @@ struct HomeView: View {
     /// in a detail screen scrubbing through something.
     private var watchRevisionAtRoot: Int {
         path.isEmpty ? environment.watchProgress.revision : -1
+    }
+
+    /// Channels watched, but only while the TV Home is the visible screen —
+    /// it reshapes once you're back from the player.
+    private var channelsWatchedAtRoot: Int {
+        path.isEmpty ? environment.channelHistoryRevision : -1
     }
 
     private var favoritesRevisionAtRoot: Int {

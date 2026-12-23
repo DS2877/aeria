@@ -73,6 +73,7 @@ public final class LiveTVBrowseViewModel {
     /// sort order, which on a 15k-channel provider dwarfs the 90 rows on screen.
     public func reload() async {
         isLoading = true
+        loadGeneration &+= 1
         page = 0
         canLoadMore = true
 
@@ -162,12 +163,19 @@ public final class LiveTVBrowseViewModel {
         return rows.indices.contains(anchor.index) ? rows[anchor.index].id : rows.last?.id
     }
 
+    /// Bumped by `reload()`: a page that was still loading when the list was
+    /// reset belongs to the old list and is dropped.
+    private var loadGeneration = 0
+
     private func loadPage(replacing: Bool, category: String, sort: ChannelSort) async {
         isLoading = true
         defer { isLoading = false }
+        let generation = loadGeneration
+        let requested = replacing ? 0 : page
 
-        let channels = await repository.channels(in: category, sort: sort, page: page, pageSize: pageSize)
-        guard !Task.isCancelled, category == selectedCategory, sort == self.sort else { return }
+        let channels = await repository.channels(in: category, sort: sort, page: requested, pageSize: pageSize)
+        guard !Task.isCancelled, generation == loadGeneration,
+              category == selectedCategory, sort == self.sort else { return }
 
         // One windowed query for the whole page, not one per channel — a page is
         // 90 channels, and 90 round-trips to the store is what made paging feel
@@ -187,9 +195,9 @@ public final class LiveTVBrowseViewModel {
                 nextTitle: channel.epgID.flatMap { id in epg[id]?.first { $0.start >= now }?.title }
             )
         }
-        guard category == selectedCategory else { return }
+        guard category == selectedCategory, generation == loadGeneration else { return }
         if replacing { rows = built } else { rows.append(contentsOf: built) }
-        page += 1
+        page = requested + 1
         canLoadMore = channels.count == pageSize
     }
 }
@@ -231,6 +239,10 @@ struct LiveTVBrowseView: View {
         .onChange(of: env.catalogRevision) { _, revision in
             models.markLoaded(.liveTV, revision: revision)
             model?.scheduleReload()
+        }
+        // Hearting / un-hearting a channel shows at once in the Favorites view.
+        .onChange(of: env.favorites.revision) { _, _ in
+            if model?.favoritesOnly == true { Task { await model?.reload() } }
         }
     }
 

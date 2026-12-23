@@ -35,6 +35,9 @@ public final class PlayerModel {
     @ObservationIgnored private var failureObserver: NSObjectProtocol?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var hasSeekedToResume = false
+    /// Where Retry picks up — the position reached before the stream failed,
+    /// rather than the original resume point (or the very start).
+    @ObservationIgnored private var resumeOverride: Double?
     @ObservationIgnored private var loadTimeout: Task<Void, Never>?
     /// Live streams hiccup; reconnect silently a couple of times before giving up.
     @ObservationIgnored private var autoRetries = 0
@@ -157,9 +160,12 @@ public final class PlayerModel {
     }
 
     public func retry() {
+        let reached = player.currentTime().seconds
+        if !activeItem.isLive, reached.isFinite, reached > 5 { resumeOverride = reached }
         removeObservers()
         state = .loading
         hasSeekedToResume = false
+        hasAppliedLanguages = false     // a fresh item needs the preferred tracks again
         player.replaceCurrentItem(with: AVPlayerItem(url: activeItem.url))
         configure()
         startLoadTimeout()
@@ -173,6 +179,7 @@ public final class PlayerModel {
         reportProgress()            // flush the outgoing item (no-op for live)
         removeObservers()
         activeItem = newItem
+        resumeOverride = nil
         hasSeekedToResume = false
         hasAppliedLanguages = false
         autoRetries = 0
@@ -263,7 +270,8 @@ public final class PlayerModel {
     }
 
     private func seekToResumeIfNeeded() {
-        guard !hasSeekedToResume, !activeItem.isLive, let resumeAt = activeItem.resumeAt, resumeAt > 1 else { return }
+        guard !hasSeekedToResume, !activeItem.isLive,
+              let resumeAt = resumeOverride ?? activeItem.resumeAt, resumeAt > 1 else { return }
         hasSeekedToResume = true
         // A ±1.5 s tolerance lets AVPlayer land on the nearest keyframe instead
         // of decoding forward to an exact frame. Over a network stream that's

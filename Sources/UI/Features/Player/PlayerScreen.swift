@@ -39,8 +39,13 @@ struct PlayerScreen: View {
     /// "On now" for the Info panel's channel strip.
     @State private var infoNow: [CatalogID: String] = [:]
 
+    /// The channel most recently asked for — a slower, earlier zap that
+    /// resolves after it is dropped.
+    @State private var pendingZapID: CatalogID?
+
     private var canZap: Bool {
         (currentLineup?.channels.count ?? 0) > 1 && makePlayback != nil
+            && currentLineup?.currentIndex != nil
     }
 
     var body: some View {
@@ -51,7 +56,8 @@ struct PlayerScreen: View {
                                 preferredAudio: preferredAudio,
                                 preferredSubtitle: preferredSubtitle,
                                 onProgress: onProgress,
-                                onFinished: { [finished = playing] in handleFinished(finished) })
+                                onFinished: { [finished = playing] in handleFinished(finished) },
+                                onZap: canZap ? { zap(offset: $0) } : nil)
                     .id(playing.id)
             case .system:
                 systemBody
@@ -66,6 +72,8 @@ struct PlayerScreen: View {
             }
         }
         .animation(.easeOut(duration: 0.35), value: upNext?.id)
+        // Zapping works whichever engine the first channel opens in.
+        .onAppear { if currentLineup == nil { currentLineup = lineup } }
         .task(id: upNext?.id) {
             guard let next = upNext else { return }
             while upNextSeconds > 0 {
@@ -202,7 +210,8 @@ struct PlayerScreen: View {
         .animation(.easeInOut(duration: 0.28), value: model?.state == .loading)
         .animation(.easeInOut(duration: 0.28), value: model?.isStalling)
         .onAppear {
-            currentLineup = lineup
+            // Back from the channel panel keeps where zapping had got to.
+            if currentLineup == nil { currentLineup = lineup }
             if model == nil {
                 let m = PlayerModel(item: playing,
                                     preferredAudio: preferredAudio,
@@ -218,7 +227,8 @@ struct PlayerScreen: View {
                 m.play()
             }
         }
-        .onDisappear { model?.teardown() }
+        // The channel panel covering us isn't leaving the player.
+        .onDisappear { if !showChannelPanel { model?.teardown() } }
         .task {
             // Fill the Info panel's channel strip with what's on.
             guard canZap, let nowTexts, let lineup = currentLineup ?? lineup else { return }
@@ -237,11 +247,23 @@ struct PlayerScreen: View {
     }
 
     private func switchTo(_ channel: Channel) {
-        guard let model, let makePlayback else { return }
+        guard let makePlayback else { return }
+        // Move the lineup now, so quick presses step one channel each; only
+        // the latest request is played when the lookups finish.
+        currentLineup = currentLineup?.moved(to: channel.id)
+        pendingZapID = channel.id
         Task { @MainActor in
-            guard let next = await makePlayback(channel) else { return }
-            model.switchTo(next)
-            currentLineup = currentLineup?.moved(to: channel.id)
+            guard let next = await makePlayback(channel), pendingZapID == channel.id else { return }
+            let from = PlaybackEngine.choose(for: playing.url)
+            let to = PlaybackEngine.choose(for: next.url)
+            if from == .system, to == .system, let model {
+                model.switchTo(next)
+                current = next
+            } else {
+                // A channel that needs the other engine (a raw .ts feed after
+                // an HLS one, or back): hand over like Up Next does.
+                advance(to: next)
+            }
             var now: String?
             if let nowText { now = await nowText(channel) }
             banner = ChannelBanner.Info(channelName: channel.name,
