@@ -187,22 +187,25 @@ struct SettingsView: View {
     private var aiSection: some View {
         VStack(alignment: .leading, spacing: Metrics.space2) {
             SectionHeader("AI Search", subtitle: "Natural-language search understanding")
-            Toggle(isOn: Binding(
-                get: { env.preferences.preferences.aiAssistedSearch },
-                set: { on in
-                    env.preferences.update { $0.aiAssistedSearch = on }
-                    Task { await env.applyPreferences() }
-                }
-            )) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Use AI-assisted understanding").font(.dsBody)
-                    Text("When on, ambiguous searches send only your words and the list of genres/languages in your library — never your provider details, stream links, or what you watch.")
-                        .font(.dsCaption).foregroundStyle(Palette.textTertiary)
-                        .frame(maxWidth: 900, alignment: .leading)
+            // A row like every other in Settings (a system Toggle put white
+            // text on its light focus background).
+            let aiOn = env.preferences.preferences.aiAssistedSearch
+            Button {
+                env.preferences.update { $0.aiAssistedSearch = !aiOn }
+                Task { await env.applyPreferences() }
+            } label: {
+                HStack {
+                    Label("Use AI-assisted understanding", systemImage: "sparkles")
+                        .font(.dsBody)
+                    Spacer()
+                    Text(aiOn ? "On" : "Off").font(.dsCaption).foregroundStyle(Palette.textTertiary)
                 }
             }
-            .padding(Metrics.space2)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardCornerRadius))
+            .buttonStyle(RowButtonStyle())
+            .accessibilityValue(aiOn ? "On" : "Off")
+            Text("When on, ambiguous searches send only your words and the list of genres/languages in your library — never your provider details, stream links, or what you watch.")
+                .font(.dsCaption).foregroundStyle(Palette.textTertiary)
+                .frame(maxWidth: 900, alignment: .leading)
 
             if env.preferences.preferences.aiAssistedSearch {
                 Button {
