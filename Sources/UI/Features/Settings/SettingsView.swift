@@ -166,6 +166,10 @@ struct SettingsView: View {
                     Label("Add a provider", systemImage: "plus")
                 }
                 .buttonStyle(.bordered)
+                // Clicking Settings in the sidebar lands here, like every
+                // other section's first item.
+                .sectionEntryTarget()
+                .sectionEntryFocus()
 
                 Button {
                     Task { await env.refreshLibrary() }
