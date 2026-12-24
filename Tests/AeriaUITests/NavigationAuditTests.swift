@@ -93,7 +93,11 @@ final class NavigationAuditTests: XCTestCase {
     /// Settings: every control reachable top to bottom, a sheet opens and
     /// closes back onto its button.
     func testSettings() {
-        let app = launch(["-AeriaMode", "vod", "-AeriaScreenshotSection", "settings"])
+        // Settings is never restored at launch (by design) — walk to it.
+        let app = launch(["-AeriaMode", "vod"])
+        press(.left); press(.left)
+        for _ in 1...6 { press(.down, wait: 1) }
+        note(app, "settings", "rail on settings")
         press(.select); snap("nav-settings-top"); note(app, "settings", "click settings")
         for i in 1...10 { press(.down, wait: 1); note(app, "settings", "down \(i)") }
         snap("nav-settings-bottom")

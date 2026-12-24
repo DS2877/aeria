@@ -159,6 +159,8 @@ struct PlayerScreen: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.black.opacity(0.95))
                     .ignoresSafeArea()
+                    // One Menu press leaves a failed stream — whatever has focus.
+                    .onExitCommand { dismiss() }
                 } else {
                     SystemPlayerView(
                         player: model.player,
