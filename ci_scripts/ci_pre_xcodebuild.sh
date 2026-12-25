@@ -18,18 +18,30 @@ set -e
 # Environment → Environment Variables as TMDB_READ_TOKEN (tick "Secret").
 # Written into the bundled-defaults file for this build only; never echoed.
 REPO_ROOT="${CI_PRIMARY_REPOSITORY_PATH:-$(cd "$(dirname "$0")/.." && pwd)}"
-if [ -n "$TMDB_READ_TOKEN" ]; then
+# Forgive the usual paste slips: surrounding spaces/newlines, quotes, and a
+# copied "Bearer " prefix.
+TOKEN=$(printf '%s' "${TMDB_READ_TOKEN:-}" | tr -d '\r\n\t' | sed -e 's/^ *//' -e 's/ *$//' \
+    -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\\1/" -e 's/^[Bb]earer  *//')
+if [ -z "$TOKEN" ]; then
+    echo "ci_pre_xcodebuild: warning: TMDB_READ_TOKEN not set — no TMDB artwork or ratings in this build." >&2
+elif printf '%s' "$TOKEN" | grep -q '[^A-Za-z0-9._-]'; then
+    echo "ci_pre_xcodebuild: error: TMDB_READ_TOKEN contains unexpected characters — paste only the token itself." >&2
+    exit 1
+else
     {
         echo 'import Foundation'
         echo ''
         echo '/// Written by ci_pre_xcodebuild.sh from the TMDB_READ_TOKEN secret.'
         echo 'enum TMDBDefaults {'
-        printf '    static let readAccessToken = "%s"\n' "$TMDB_READ_TOKEN"
+        printf '    static let readAccessToken = "%s"\n' "$TOKEN"
         echo '}'
     } > "$REPO_ROOT/Sources/App/TMDBDefaults.swift"
-    echo "ci_pre_xcodebuild: TMDB token written (${#TMDB_READ_TOKEN} chars)."
-else
-    echo "ci_pre_xcodebuild: warning: TMDB_READ_TOKEN not set — no TMDB artwork or ratings in this build." >&2
+    # Say what kind of key it looks like — never the key itself.
+    case "$TOKEN" in
+        eyJ*.*.*) KIND="v4 API Read Access Token" ;;
+        *) if [ ${#TOKEN} -eq 32 ]; then KIND="v3 API key"; else KIND="unrecognised format — check it"; fi ;;
+    esac
+    echo "ci_pre_xcodebuild: TMDB token found and written (${#TOKEN} chars, $KIND)."
 fi
 
 if [ -z "$CI_BUILD_NUMBER" ]; then
