@@ -53,6 +53,11 @@ public struct ImportParts: OptionSet, Sendable, Hashable {
     public static let vod      = ImportParts(rawValue: 1 << 1)
     public static let guide    = ImportParts(rawValue: 1 << 2)
     public static let all: ImportParts = [.channels, .vod, .guide]
+    /// A request flag, not a stored part: with `.channels`, fetch the quick
+    /// now/next guide for the kept channels right away (Xtream). Lets the
+    /// channel list and "on now" arrive in their own early pass, without
+    /// waiting for the full XMLTV guide.
+    public static let guidePreview = ImportParts(rawValue: 1 << 3)
 
     /// Stable name, for per-part "last imported" stamps.
     public var key: String {
@@ -94,6 +99,11 @@ public protocol ProviderClient: Sendable {
         emit: @Sendable (RawStage) async -> Void
     ) async throws
 
+    /// True when `fetchStaged(parts:)` really fetches only those parts (one
+    /// request per list). Otherwise the library is loaded in a single pass —
+    /// splitting it would download the same playlist several times.
+    var supportsPartialFetch: Bool { get }
+
     /// Resolve a playable URL for an item. For some providers this is a cheap
     /// passthrough; for others it hits the API. Called at playback time only.
     func resolveStreamURL(for providerItemKey: String, kind: ContentKind) async throws -> URL
@@ -134,6 +144,7 @@ public struct RawDetails: Sendable, Equatable {
 }
 
 public extension ProviderClient {
+    var supportsPartialFetch: Bool { false }
     func fetchEpisodes(seriesKey: String) async throws -> [RawSeriesEpisode] { [] }
     func fetchDetails(_ request: DetailsRequest) async throws -> RawDetails? { nil }
 

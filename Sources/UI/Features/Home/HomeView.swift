@@ -21,12 +21,21 @@ struct HomeView: View {
                 // A restored snapshot outranks the load state: if we have real
                 // content to show, show it — even while the library is still
                 // loading behind it.
-                if let model, !model.content.rows.isEmpty || !model.content.liveHeroes.isEmpty {
+                if let preview = Self.loadingPreview(mode) {
+                    // Screenshot runs: the loading panel, as a first import shows it.
+                    ModeLoadingView(progress: preview).padding(Metrics.screenMargin)
+                } else if let model, hasContent(model) {
                     readyView(model: model)
                 } else if case .failed(let error) = environment.loadState {
                     ErrorStateView(error: error, onRetry: {
                         Task { await environment.bootstrap(forceReload: true) }
                     })
+                } else if let progress = environment.loadProgress(for: mode) {
+                    // First import, nothing to show yet: say exactly how far
+                    // along it is.
+                    ModeLoadingView(progress: progress)
+                        .padding(Metrics.screenMargin)
+                        .preference(key: FullLoadingShownKey.self, value: true)
                 } else if environment.catalogComplete, model?.isBuilding == false {
                     // Loaded, built, and genuinely nothing to show.
                     EmptyStateView(
@@ -126,7 +135,7 @@ struct HomeView: View {
         .task(id: "\(mode)-\(isEnabled)") {
             guard mode == .tv, isEnabled else { return }
             while !Task.isCancelled {
-                let soonest = model?.content.liveHeroes.map(\.stop).min() ?? .distantFuture
+                let soonest = model?.content.tv?.nextChange(after: .now) ?? .distantFuture
                 let wait = min(max(soonest.timeIntervalSinceNow + 2, 20), 300)
                 try? await Task.sleep(for: .seconds(wait))
                 guard !Task.isCancelled else { return }
@@ -168,6 +177,7 @@ struct HomeView: View {
     /// unrelated redraw.
     private var contentFingerprint: Int {
         (model?.content.rows.count ?? -1) * 8 + (model?.content.heroes.isEmpty == false ? 1 : 0)
+            + (model?.content.tv?.shelves.count ?? 0) * 64
     }
 
     /// Push a Top Shelf deep link onto the stack once Home is on screen and the
@@ -221,9 +231,34 @@ struct HomeView: View {
         .scrollDisabled(true)
     }
 
+    /// `-AeriaLoadingPreview` (debug builds): show the loading panel mid-way.
+    private static func loadingPreview(_ mode: AppMode) -> ModeLoadProgress? {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-AeriaLoadingPreview") else { return nil }
+        return mode == .tv
+            ? ModeLoadProgress(mode: .tv, steps: ["Connecting", "Channels", "What's on now", "Full TV guide"],
+                               current: 2, waitingOn: nil)
+            : ModeLoadProgress(mode: .vod, steps: ["Connecting", "Movies", "Series", "Organising"],
+                               current: 1, waitingOn: nil)
+        #else
+        return nil
+        #endif
+    }
+
+    /// Something real to show. The TV Home needs its own layout's content —
+    /// an older snapshot without it waits for the fresh build.
+    private func hasContent(_ model: HomeViewModel) -> Bool {
+        if mode == .tv { return !(model.content.tv?.isEmpty ?? true) }
+        return !model.content.rows.isEmpty || !model.content.liveHeroes.isEmpty
+    }
+
     @ViewBuilder
     private func readyView(model: HomeViewModel) -> some View {
-        if model.content.rows.isEmpty && model.content.liveHeroes.isEmpty {
+        if mode == .tv, let tv = model.content.tv {
+            TVHomeLayout(content: tv,
+                         onPlay: { watching = $0 },
+                         onOpen: { path.append(.channel($0)) })
+        } else if model.content.rows.isEmpty && model.content.liveHeroes.isEmpty {
             EmptyStateView(
                 icon: "tv",
                 title: "Nothing to show yet",

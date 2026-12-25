@@ -54,6 +54,9 @@ public struct XtreamProviderClient: ProviderClient {
         try await fetchStaged(progress: progress, parts: .all, emit: emit)
     }
 
+    /// Each list is its own request, so the library can load in passes.
+    public var supportsPartialFetch: Bool { true }
+
     /// Only the requested parts — the lists that aren't due aren't requested
     /// at all (the point of a staggered refresh).
     public func fetchStaged(
@@ -79,7 +82,7 @@ public struct XtreamProviderClient: ProviderClient {
             // Two-tier guide: now/next for the main channels right away (a
             // few dozen tiny requests), so "on now" shows within seconds —
             // the full XMLTV is the biggest download and comes last.
-            if parts.contains(.guide) {
+            if parts.contains(.guide) || parts.contains(.guidePreview) {
                 let preview = await shortEPG(for: kept)
                 if !preview.isEmpty { await emit(.guidePreview(preview)) }
             }

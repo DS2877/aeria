@@ -88,6 +88,8 @@ struct SidebarShell: View {
     /// Bumped when a sidebar item is clicked; the visible section answers by
     /// focusing its entry element (`sectionEntryFocus`).
     @State private var diveToken = 0
+    /// Home is showing the full loading panel — the corner pill would repeat it.
+    @State private var fullLoadingShown = false
 
     private var lastSectionKey: String { Self.lastSectionKey(mode) }
     private static func lastSectionKey(_ mode: AppMode) -> String { "sidebar.lastSection.v1.\(mode.rawValue)" }
@@ -122,6 +124,19 @@ struct SidebarShell: View {
                     }
                     .animation(.easeInOut, value: env.network.isOnline)
                 }
+                // First import: this mode's lists still coming in — a small
+                // progress pill in the corner (Home shows the full panel when
+                // it has nothing yet).
+                .onPreferenceChange(FullLoadingShownKey.self) { fullLoadingShown = $0 }
+                .overlay(alignment: .bottomTrailing) {
+                    if let progress = env.loadProgress(for: mode), !(fullLoadingShown && selection == .home) {
+                        ModeLoadingPill(progress: progress)
+                            .padding(.trailing, Metrics.screenMargin)
+                            .padding(.bottom, Metrics.space4)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .animation(.easeInOut(duration: 0.35), value: env.loadProgress(for: mode))
                 // While the rail is open: nudge the content right and shrink it
                 // toward its trailing edge so its leading edge clears the rail,
                 // and dim it so the menu clearly has focus.
@@ -622,15 +637,6 @@ private struct LibraryStatusPill: View {
     var body: some View {
         Group {
             switch env.loadState {
-            case .loading:
-                pill {
-                    HStack(spacing: Metrics.space1) {
-                        ProgressView().controlSize(.small).tint(Palette.textPrimary)
-                        Text(env.reachedPhases.contains(.guide)
-                             ? "Organising your library…"
-                             : "Importing your library…")
-                    }
-                }
             case .failed(let error):
                 pill {
                     HStack(spacing: Metrics.space1) {
@@ -641,7 +647,8 @@ private struct LibraryStatusPill: View {
                             .controlSize(.small)
                     }
                 }
-            case .idle, .ready:
+            case .idle, .ready, .loading:
+                // Import progress has its own pill, per mode.
                 EmptyView()
             }
         }

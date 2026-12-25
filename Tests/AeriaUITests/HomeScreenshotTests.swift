@@ -240,6 +240,18 @@ final class HomeScreenshotTests: XCTestCase {
         noteFocus(app, "after menu on home")
     }
 
+    /// The first-import loading panel, in both modes.
+    func testLoadingPanels() {
+        for mode in ["tv", "vod"] {
+            let app = XCUIApplication()
+            app.launchArguments += ["-AeriaScreenshots", "-AeriaMode", mode, "-AeriaLoadingPreview"]
+            app.launch()
+            sleep(6)
+            snap("70-loading-\(mode)")
+            app.terminate()
+        }
+    }
+
     /// TV mode's rail: Live TV, Guide, Favorites, History — each click enters it.
     func testTVSidebarWalk() {
         let app = XCUIApplication()

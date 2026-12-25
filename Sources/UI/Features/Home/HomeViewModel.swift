@@ -287,79 +287,100 @@ public final class HomeViewModel {
     nonisolated static let tvCategoryOrder = ["Sports", "News", "Kids", "Movies", "Documentary",
                                               "Entertainment", "Music", "Lifestyle"]
 
-    /// Shape the TV Home: a live banner, then your channels, then what's on by
-    /// kind of channel, then what starts soon.
+    /// Shape the TV Home. The top row is the one-click way back to TV: the
+    /// channels you watched last (else your favourites, else what's on now).
+    /// Below: your favourites, what's on now across the line-up, what starts
+    /// within the hour, then a shelf per kind of channel.
     nonisolated static func makeTVContent(forYou: [Channel], recent: [Channel], favorites: [Channel],
                                           epg: EPGIndex, now: Date) -> HomeContent {
-        var rows: [HomeRow] = []
-        func cards(_ channels: [Channel], limit: Int = 24) -> [HomeCard] {
-            channels.prefix(limit).map { channelCard($0, epg: epg, now: now) }
-        }
         func onNow(_ c: Channel) -> EPGEvent? {
             c.epgID.flatMap { epg.nowPlaying(forChannel: $0, at: now) }
         }
-
-        // Live banner: your recent channels first, then your hearted ones, then
-        // the top of the line-up — only channels with something on now.
-        var heroes: [LiveHeroItem] = []
-        var seen: Set<CatalogID> = []
-        for (channels, reason) in [(recent, "Recently watched"), (favorites, "Your channel"), (forYou, "Live now")] {
-            for c in channels where heroes.count < 5 && !seen.contains(c.id) {
-                guard let event = onNow(c), let epgID = c.epgID else { continue }
-                seen.insert(c.id)
-                let next = epg.events(forChannel: epgID,
-                                      in: DateInterval(start: event.stop, end: event.stop.addingTimeInterval(6 * 3600)))
+        func tile(_ c: Channel, shelf: String) -> TVTile {
+            let event = onNow(c)
+            var next: EPGEvent?
+            if let event, let epgID = c.epgID {
+                next = epg.events(forChannel: epgID,
+                                  in: DateInterval(start: event.stop, end: event.stop.addingTimeInterval(6 * 3600)))
                     .first { $0.start >= event.stop.addingTimeInterval(-60) }
-                heroes.append(LiveHeroItem(channelID: c.id, channelName: c.name, logoURL: c.logoURL,
-                                           programTitle: event.title, programDescription: event.description,
-                                           start: event.start, stop: event.stop,
-                                           nextTitle: next?.title, nextStart: next?.start, reason: reason))
+            }
+            return TVTile(id: "\(shelf)|\(c.id.rawValue)", channelID: c.id, channelName: c.name,
+                          logoURL: c.logoURL, category: c.category,
+                          programme: event?.title, start: event?.start, stop: event?.stop,
+                          nextTitle: next?.title, nextStart: next?.start)
+        }
+        // Channels with something on first, keeping their order.
+        func liveFirst(_ channels: [Channel]) -> [Channel] {
+            channels.filter { onNow($0) != nil } + channels.filter { onNow($0) == nil }
+        }
+
+        var shelves: [TVShelf] = []
+        var used: Set<CatalogID> = []
+
+        // 1. The top row.
+        let lineUpLive = forYou.filter { onNow($0) != nil }
+        let featured: (id: String, title: String, channels: [Channel])
+        if !recent.isEmpty {
+            featured = ("tv-continue", "Continue Watching", Array(recent.prefix(8)))
+        } else if !favorites.isEmpty {
+            featured = ("tv-favorites", "Your Channels", Array(liveFirst(favorites).prefix(8)))
+        } else {
+            featured = ("tv-featured", "On Now", Array((lineUpLive.isEmpty ? forYou : lineUpLive).prefix(8)))
+        }
+        if !featured.channels.isEmpty {
+            shelves.append(TVShelf(id: featured.id, title: featured.title, subtitle: nil, style: .featured,
+                                   tiles: featured.channels.map { tile($0, shelf: featured.id) }))
+            used.formUnion(featured.channels.map(\.id))
+        }
+
+        // 2. Favourites, when the top row was your history.
+        if featured.id == "tv-continue" {
+            let favs = liveFirst(favorites)
+            if !favs.isEmpty {
+                shelves.append(TVShelf(id: "tv-favorites", title: "Your Channels", subtitle: nil, style: .live,
+                                       tiles: favs.prefix(24).map { tile($0, shelf: "tv-favorites") }))
             }
         }
 
-        if !recent.isEmpty {
-            rows.append(HomeRow(id: "tv-recent", title: "Recently Watched", subtitle: nil, cards: cards(recent)))
+        // 3. On now across the line-up.
+        let moreLive = lineUpLive.filter { !used.contains($0.id) }
+        if !moreLive.isEmpty {
+            shelves.append(TVShelf(id: "tv-on-now", title: featured.id == "tv-featured" ? "More On Now" : "On Now",
+                                   subtitle: nil, style: .live,
+                                   tiles: moreLive.prefix(24).map { tile($0, shelf: "tv-on-now") }))
         }
-        if !favorites.isEmpty {
-            rows.append(HomeRow(id: "your-channels", title: "Your Channels", subtitle: nil, cards: cards(favorites)))
-        }
-        // Live now: the line-up, channels with a programme on first.
-        let live = forYou.filter { onNow($0) != nil }
-        rows.append(HomeRow(id: HomeRowKind.liveNow.rawValue, title: "Live Now", subtitle: nil,
-                            cards: cards(live.isEmpty ? forYou : live)))
 
-        // One row per kind of channel — Sports, News, Kids… — with what's on.
+        // 4. Starting within the hour — tune in on time.
+        var soon: [TVTile] = []
+        for c in forYou {
+            guard let epgID = c.epgID else { continue }
+            guard let event = epg.events(forChannel: epgID,
+                                         in: DateInterval(start: now, end: now.addingTimeInterval(3600)))
+                .first(where: { $0.start > now.addingTimeInterval(60) }) else { continue }
+            soon.append(TVTile(id: "tv-soon|\(c.id.rawValue)", channelID: c.id, channelName: c.name,
+                               logoURL: c.logoURL, category: c.category, programme: event.title,
+                               start: event.start, stop: event.stop, nextTitle: nil, nextStart: nil))
+        }
+        if soon.count >= 3 {
+            shelves.append(TVShelf(id: "tv-soon", title: "Starting Soon", subtitle: "Within the hour",
+                                   style: .upcoming,
+                                   tiles: Array(soon.sorted { ($0.start ?? now) < ($1.start ?? now) }.prefix(20))))
+        }
+
+        // 5. A shelf per kind of channel — Sports, News, Kids…
         let byCategory = Dictionary(grouping: forYou, by: \.category)
         let ordered = tvCategoryOrder.filter { byCategory[$0] != nil }
             + byCategory.keys.filter { !tvCategoryOrder.contains($0) && $0 != "General" }
                 .sorted { (byCategory[$0]?.count ?? 0) > (byCategory[$1]?.count ?? 0) }
         for category in ordered.filter({ (byCategory[$0]?.count ?? 0) >= 3 }).prefix(6) {
             guard let channels = byCategory[category] else { continue }
-            rows.append(HomeRow(id: "tv-cat-\(category)", title: category, subtitle: "On now",
-                                cards: cards(channels, limit: 20)))
+            let id = "tv-cat-\(category)"
+            shelves.append(TVShelf(id: id, title: category, subtitle: nil, style: .live,
+                                   tiles: liveFirst(channels).prefix(20).map { tile($0, shelf: id) }))
         }
 
-        // Starting within the hour — tune in on time.
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        var soon: [(Date, HomeCard)] = []
-        for c in forYou {
-            guard let epgID = c.epgID else { continue }
-            let upcoming = epg.events(forChannel: epgID, in: DateInterval(start: now, end: now.addingTimeInterval(3600)))
-                .first { $0.start > now.addingTimeInterval(60) }
-            guard let event = upcoming else { continue }
-            soon.append((event.start, HomeCard(id: c.id, kind: .channel, title: c.name,
-                                               subtitle: "\(formatter.string(from: event.start)) · \(event.title)",
-                                               artworkURL: c.logoURL)))
-        }
-        if soon.count >= 3 {
-            rows.append(HomeRow(id: "tv-soon", title: "Starting Soon", subtitle: "Within the hour",
-                                cards: soon.sorted { $0.0 < $1.0 }.prefix(20).map(\.1)))
-        }
-
-        let tonight = buildTonight(channels: Array(uniqued(favorites + forYou).prefix(40)), epg: epg, now: now)
-        return HomeContent(heroes: [], rows: rows.filter { !$0.cards.isEmpty }, tonight: tonight,
-                           liveHeroes: heroes)
+        return HomeContent(heroes: [], rows: [], tonight: [], liveHeroes: [],
+                           tv: TVHomeContent(shelves: shelves.filter { !$0.tiles.isEmpty }))
     }
 
     private var lastSnapshotSave = Date.distantPast

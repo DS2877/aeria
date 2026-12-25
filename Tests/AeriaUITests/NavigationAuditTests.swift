@@ -115,18 +115,20 @@ final class NavigationAuditTests: XCTestCase {
     /// back, the rows.
     func testTVHome() {
         let app = launch(["-AeriaMode", "tv"])
-        note(app, "tv-home", "launch")
-        press(.select, wait: 6); snap("nav-tv-player"); note(app, "tv-home", "watch live")
+        snap("nav-tv-home-top"); note(app, "tv-home", "launch")
+        press(.select, wait: 6); snap("nav-tv-player"); note(app, "tv-home", "first tile plays")
         press(.menu, wait: 4); note(app, "tv-home", "menu out of player")
-        press(.right); note(app, "tv-home", "right to schedule")
-        press(.select, wait: 4); snap("nav-tv-channel-detail"); note(app, "tv-home", "schedule page")
-        press(.menu, wait: 3); note(app, "tv-home", "menu back from schedule")
-        press(.down); note(app, "tv-home", "down to first row")
-        press(.right); note(app, "tv-home", "right in first row")
-        press(.select, wait: 6); note(app, "tv-home", "channel card plays")
+        press(.right); note(app, "tv-home", "right in top row")
+        press(.down); note(app, "tv-home", "down to second shelf")
+        press(.select, wait: 6); note(app, "tv-home", "tile plays")
         press(.menu, wait: 4); note(app, "tv-home", "menu out of channel")
         for i in 1...5 { press(.down); note(app, "tv-home", "down \(i)") }
         snap("nav-tv-home-lower")
+        press(.select, wait: 4); snap("nav-tv-home-lower-open"); note(app, "tv-home", "opened lower tile")
+        press(.menu, wait: 4); note(app, "tv-home", "menu back")
+        for _ in 1...6 { press(.up, wait: 1) }
+        note(app, "tv-home", "back to top")
+        press(.left); note(app, "tv-home", "left into rail")
     }
 
     /// Live TV: grid → play → back, category chips, then the rail down to the

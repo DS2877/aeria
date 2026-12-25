@@ -141,17 +141,100 @@ public struct HomeContent: Sendable, Codable {
     public var tonight: [TonightItem]
     /// TV Home only: the live banner.
     public var liveHeroes: [LiveHeroItem]
+    /// TV Home: its own layout (`nil` in Movies & Series, and in snapshots
+    /// saved before it existed).
+    public var tv: TVHomeContent?
 
-    public init(heroes: [HomeCard], rows: [HomeRow], tonight: [TonightItem], liveHeroes: [LiveHeroItem] = []) {
+    public init(heroes: [HomeCard], rows: [HomeRow], tonight: [TonightItem], liveHeroes: [LiveHeroItem] = [],
+                tv: TVHomeContent? = nil) {
         self.heroes = heroes
         self.rows = rows
         self.tonight = tonight
         self.liveHeroes = liveHeroes
+        self.tv = tv
     }
 
     public var hero: HomeCard? { heroes.first }
 
-    public var isEmpty: Bool { heroes.isEmpty && rows.isEmpty && liveHeroes.isEmpty }
+    public var isEmpty: Bool { heroes.isEmpty && rows.isEmpty && liveHeroes.isEmpty && (tv?.isEmpty ?? true) }
 
     public static let empty = HomeContent(heroes: [], rows: [], tonight: [])
+}
+
+
+// MARK: - TV Home
+
+/// One channel on the TV Home, with what's on it (or starting on it).
+public struct TVTile: Identifiable, Sendable, Codable, Hashable {
+    /// Unique per shelf: the same channel can sit on two shelves.
+    public let id: String
+    public let channelID: CatalogID
+    public let channelName: String
+    public let logoURL: URL?
+    public let category: String
+    /// The programme on now — or, on Starting Soon, the one about to start.
+    public let programme: String?
+    public let start: Date?
+    public let stop: Date?
+    public let nextTitle: String?
+    public let nextStart: Date?
+
+    public init(id: String, channelID: CatalogID, channelName: String, logoURL: URL?, category: String,
+                programme: String?, start: Date?, stop: Date?, nextTitle: String?, nextStart: Date?) {
+        self.id = id
+        self.channelID = channelID
+        self.channelName = channelName
+        self.logoURL = logoURL
+        self.category = category
+        self.programme = programme
+        self.start = start
+        self.stop = stop
+        self.nextTitle = nextTitle
+        self.nextStart = nextStart
+    }
+
+    public func progress(at date: Date) -> Double? {
+        guard let start, let stop, stop > start, date >= start else { return nil }
+        return Swift.min(1, date.timeIntervalSince(start) / stop.timeIntervalSince(start))
+    }
+}
+
+public struct TVShelf: Identifiable, Sendable, Codable {
+    public enum Style: String, Sendable, Codable {
+        /// Big 16:9 tiles — the top row.
+        case featured
+        /// Standard live tiles.
+        case live
+        /// Time-first tiles for what starts soon.
+        case upcoming
+    }
+
+    public let id: String
+    public let title: String
+    public let subtitle: String?
+    public let style: Style
+    public let tiles: [TVTile]
+
+    public init(id: String, title: String, subtitle: String?, style: Style, tiles: [TVTile]) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.style = style
+        self.tiles = tiles
+    }
+}
+
+public struct TVHomeContent: Sendable, Codable {
+    public var shelves: [TVShelf]
+
+    public init(shelves: [TVShelf]) { self.shelves = shelves }
+
+    public var isEmpty: Bool { shelves.allSatisfy(\.tiles.isEmpty) }
+
+    /// When the next programme on screen ends or starts — the screen
+    /// re-shapes then.
+    public func nextChange(after date: Date) -> Date? {
+        shelves.flatMap(\.tiles).flatMap { [$0.stop, $0.start] }.compactMap { $0 }
+            .filter { $0 > date }.min()
+    }
 }

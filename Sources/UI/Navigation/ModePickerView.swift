@@ -22,7 +22,8 @@ struct ModePickerView: View {
                 Spacer(minLength: Metrics.space5)
                 HStack(spacing: 56) {
                     ForEach(AppMode.allCases) { mode in
-                        ModePanel(mode: mode, preview: preview, isFocused: focused == mode,
+                        ModePanel(mode: mode, preview: preview, progress: env.loadProgress(for: mode),
+                                  isFocused: focused == mode,
                                   dimmed: focused != nil && focused != mode) {
                             env.enter(mode)
                         }
@@ -89,6 +90,8 @@ struct ModePickerView: View {
 private struct ModePanel: View {
     let mode: AppMode
     let preview: ModePreview
+    /// Set while this mode's lists are still loading on a first import.
+    let progress: ModeLoadProgress?
     let isFocused: Bool
     let dimmed: Bool
     let action: () -> Void
@@ -135,10 +138,23 @@ private struct ModePanel: View {
                 Text(mode.title)
                     .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(Palette.textPrimary)
-                Text(preview.summary[mode] ?? mode.tagline)
-                    .font(.dsBody)
-                    .foregroundStyle(Palette.textSecondary)
-                    .lineLimit(1)
+                if let progress {
+                    // Still loading: say how far — choosing it puts it first.
+                    HStack(spacing: Metrics.space2) {
+                        CreepingProgressBar(progress: progress)
+                            .frame(width: 220, height: 6)
+                        CreepingPercent(progress: progress)
+                            .font(.dsCaption.weight(.semibold))
+                            .foregroundStyle(Palette.textSecondary)
+                            .monospacedDigit()
+                    }
+                    .padding(.vertical, 8)
+                } else {
+                    Text(preview.summary[mode] ?? mode.tagline)
+                        .font(.dsBody)
+                        .foregroundStyle(Palette.textSecondary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")

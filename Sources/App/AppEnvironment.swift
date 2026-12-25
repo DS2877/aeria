@@ -99,6 +99,12 @@ public final class AppEnvironment {
     public func enter(_ mode: AppMode) {
         UserDefaults.standard.set(mode.rawValue, forKey: Self.lastModeKey)
         appMode = mode
+        // A refresh waiting for a choice starts now — this mode's lists first.
+        if let pending = deferredRefresh {
+            deferredRefresh = nil
+            startBackgroundRefresh(client: pending.client, providerID: pending.providerID,
+                                   homeRegions: pending.homeRegions, parts: pending.parts)
+        }
     }
 
     /// Back to the launch picker (Menu on Home).
@@ -365,7 +371,12 @@ public final class AppEnvironment {
                 // Refresh only what's due (channels 6 h, guide 12 h, films and
                 // series 24 h) — or everything when the market rules changed.
                 let due = await self.dueParts()
-                if !due.isEmpty {
+                guard !due.isEmpty else { return }
+                if self.appMode == nil {
+                    // On the picker: wait for the choice, so the lists for
+                    // the mode you open are the ones fetched first.
+                    self.deferredRefresh = (client, providerID, homeRegions, due)
+                } else {
                     self.startBackgroundRefresh(client: client, providerID: providerID,
                                                 homeRegions: homeRegions, parts: due)
                 }
@@ -373,29 +384,59 @@ public final class AppEnvironment {
             return
         }
 
-        // Cold import — stream it into the store.
+        // Cold import — in passes, one slice of the library at a time, in the
+        // order the mode you're in (or about to open) needs them. Each pass
+        // is written and finished on its own, so what's landed is usable
+        // while the rest downloads.
         reachedPhases = []
         catalogComplete = false
         loadState = .loading
+        isColdImport = true
+        defer { isColdImport = false; loadingUnit = nil; queuedUnits = [] }
         let reporter = ImportProgressReporter { [weak self] phase in
             Task { @MainActor in self?.markPhase(phase) }
         }
-        let freshImport = !(await database.isReady(providerID: providerID))
-        let writer = CatalogWriter(database: database, normalizer: normalizer,
-                                   providerID: providerID, homeRegions: homeRegions)
+        var freshStore = !(await database.isReady(providerID: providerID))
+        importedRawItems = 0
+        var remaining = LoadUnit.allCases
+        loadedUnits = []
+        let partial = client.supportsPartialFetch
         do {
             let importStart = Date()
-            try await writer.begin(fresh: freshImport)
-
-            try await client.fetchStaged(progress: reporter) { [weak self] stage in
-                await self?.handleImportStage(stage, providerID: providerID, writer: writer)
+            while let unit = nextUnit(from: remaining) {
+                // One slice per pass — or all of it at once for a provider
+                // that can only send everything.
+                let batch = partial ? [unit] : remaining
+                remaining.removeAll { batch.contains($0) }
+                loadingUnit = unit
+                queuedUnits = Array(batch.dropFirst()) + remaining
+                unitPhases = []
+                unitStageLanded = false
+                let writer = CatalogWriter(database: database, normalizer: normalizer,
+                                           providerID: providerID, homeRegions: homeRegions)
+                try await writer.begin(fresh: freshStore)
+                freshStore = false
+                let request = batch.reduce(ImportParts()) { $0.union($1.request) }
+                try await client.fetchStaged(progress: reporter, parts: request) { [weak self] stage in
+                    await self?.handleImportStage(stage, providerID: providerID, writer: writer)
+                }
+                guard providers.activeConfiguration?.id == providerID else { return }
+                try await writer.finish()
+                loadedUnits.formUnion(batch)
+                loadingUnit = nil
+                channelsOnlyChange = !batch.contains(.vod)
+                catalogRevision += 1
+                channelsOnlyChange = false
             }
-            guard providers.activeConfiguration?.id == providerID else { return }
-
-            try await writer.finish()
+            // Every part came in under today's rules.
+            try? await database.setMeta(CatalogDatabase.MetaKey.relevanceRules, RelevanceFilter.rulesVersion)
             markPhase(.finalizing)
+
+            // Only "the provider sent nothing at all" is an empty library —
+            // not "everything was filtered out".
+            if importedRawItems == 0 { throw ProviderError.emptyLibrary }
+
             catalogComplete = true
-            catalogRevision += 1
             if loadState != .ready {
                 await applyPreferences()
                 loadState = .ready
@@ -408,7 +449,7 @@ public final class AppEnvironment {
             startMetadataWarmUp()
             await writeTopShelfSnapshot()
         } catch {
-            if loadState == .ready {
+            if loadState == .ready, (error as? ProviderError) != .emptyLibrary {
                 catalogComplete = true
                 AppLog.provider.notice("Import failed after going interactive; keeping the partial catalog.")
             } else {
@@ -419,11 +460,125 @@ public final class AppEnvironment {
         }
     }
 
+    // MARK: - Loading in passes
+
+    /// One slice of the library, fetched in its own pass.
+    public enum LoadUnit: String, CaseIterable, Sendable, Hashable {
+        /// The channel list, plus the quick now/next guide.
+        case channels
+        /// Films and series.
+        case vod
+        /// The full TV guide (XMLTV) — the biggest download.
+        case guide
+
+        var request: ImportParts {
+            switch self {
+            case .channels: return [.channels, .guidePreview]
+            case .vod:      return .vod
+            case .guide:    return .guide
+            }
+        }
+
+        var part: ImportParts {
+            switch self {
+            case .channels: return .channels
+            case .vod:      return .vod
+            case .guide:    return .guide
+            }
+        }
+
+        public var mode: AppMode { self == .vod ? .vod : .tv }
+    }
+
+    /// The pass running now, the ones still to come, and those done — the
+    /// loading screens draw their progress from these.
+    public private(set) var loadingUnit: LoadUnit?
+    public private(set) var queuedUnits: [LoadUnit] = []
+    public private(set) var loadedUnits: Set<LoadUnit> = []
+    /// True during a first import (nothing on disk yet) — the only time the
+    /// loading progress is shown; a background refresh stays out of sight.
+    public private(set) var isColdImport = false
+    /// Phases the running pass has reached, and whether its data has landed
+    /// (and is being written).
+    public private(set) var unitPhases: Set<ImportPhase> = []
+    public private(set) var unitStageLanded = false
+    /// Items the provider sent during this import, before any filtering.
+    private var importedRawItems = 0
+    /// A refresh that fell due on the picker, waiting for the choice.
+    private var deferredRefresh: (client: any ProviderClient, providerID: String,
+                                  homeRegions: Set<String>, parts: ImportParts)?
+
+    /// The mode whose lists come first: the one you're in, else the one the
+    /// app opens straight into.
+    private var priorityMode: AppMode? { appMode ?? launchMode }
+
+    /// Picked afresh before every pass, so choosing a mode mid-import puts
+    /// its lists next.
+    private func nextUnit(from remaining: [LoadUnit]) -> LoadUnit? {
+        let order: [LoadUnit]
+        switch priorityMode {
+        case .tv:  order = [.channels, .guide, .vod]
+        case .vod: order = [.vod, .channels, .guide]
+        case nil:  order = [.channels, .vod, .guide]   // channels are quick; nobody waits long
+        }
+        return order.first { remaining.contains($0) }
+    }
+
+    /// How far the first import has come for one mode — `nil` once that
+    /// mode has everything (or nothing is importing).
+    public func loadProgress(for mode: AppMode) -> ModeLoadProgress? {
+        guard isColdImport else { return nil }
+        func state(_ unit: LoadUnit) -> (active: Bool, queued: Bool) {
+            (loadingUnit == unit, queuedUnits.contains(unit))
+        }
+        let steps: [String]
+        var current: Int
+        switch mode {
+        case .tv:
+            steps = ["Connecting", "Channels", "What's on now", "Full TV guide"]
+            let ch = state(.channels), guide = state(.guide)
+            if ch.active {
+                current = !unitPhases.contains(.channels) ? 0 : (unitStageLanded ? 2 : 1)
+            } else if ch.queued {
+                current = 0
+            } else if guide.active || guide.queued {
+                current = 3
+            } else {
+                return nil
+            }
+        case .vod:
+            steps = ["Connecting", "Movies", "Series", "Organising"]
+            let vod = state(.vod)
+            if vod.active {
+                if unitStageLanded { current = 3 }
+                else if unitPhases.contains(.series) { current = 2 }
+                else if unitPhases.contains(.movies) { current = 1 }
+                else { current = 0 }
+            } else if vod.queued {
+                current = 0
+            } else {
+                return nil
+            }
+        }
+        // Our lists are queued behind the other mode's pass.
+        let waitingOn: AppMode? = {
+            guard let running = loadingUnit, running.mode != mode else { return nil }
+            return running.mode
+        }()
+        return ModeLoadProgress(mode: mode, steps: steps, current: current, waitingOn: waitingOn)
+    }
+
     /// Normalise + write one staged slice, then flip the app interactive on the
     /// first content stage and nudge the feature screens to re-query. `@MainActor`
     /// so it can touch published state; the heavy work is on the writer actor.
     private func handleImportStage(_ stage: RawStage, providerID: String, writer: CatalogWriter) async {
         guard providers.activeConfiguration?.id == providerID else { return }
+        if let unit = loadingUnit, stage.part == unit.part { unitStageLanded = true }
+        switch stage {
+        case .channels(let raw): importedRawItems += raw.count
+        case .vod(let movies, let shells, let episodes): importedRawItems += movies.count + shells.count + episodes.count
+        case .guide, .guidePreview: break
+        }
         do { try await writer.ingest(stage) }
         catch { AppLog.provider.error("Import stage failed: \(String(describing: error))") }
 
@@ -457,25 +612,39 @@ public final class AppEnvironment {
         refreshTask = Task { [weak self] in
             guard let self else { return }
             defer { self.refreshTask = nil; self.isRefreshing = false }
-            let writer = CatalogWriter(database: self.database, normalizer: self.normalizer,
-                                       providerID: providerID, homeRegions: homeRegions)
-            do {
-                try await writer.begin(fresh: false)
-                try await client.fetchStaged(progress: .ignore, parts: parts) { stage in
-                    try? await writer.ingest(stage)
+            // A pass per due slice, the open mode's first; each lands on
+            // screen as soon as it's written.
+            var remaining = LoadUnit.allCases.filter { parts.contains($0.part) }
+            var refreshed: ImportParts = []
+            let partial = client.supportsPartialFetch
+            while let unit = self.nextUnit(from: remaining) {
+                let batch = partial ? [unit] : remaining
+                remaining.removeAll { batch.contains($0) }
+                let writer = CatalogWriter(database: self.database, normalizer: self.normalizer,
+                                           providerID: providerID, homeRegions: homeRegions)
+                do {
+                    try await writer.begin(fresh: false)
+                    let request = batch.reduce(ImportParts()) { $0.union($1.request) }
+                    try await client.fetchStaged(progress: .ignore, parts: request) { stage in
+                        try? await writer.ingest(stage)
+                    }
+                    guard !Task.isCancelled,
+                          self.providers.activeConfiguration?.id == providerID else { return }
+                    try await writer.finish()
+                    for done in batch { refreshed.insert(done.part) }
+                    await self.applyPreferences(bumpRevision: false)
+                    self.channelsOnlyChange = !batch.contains(.vod)
+                    self.catalogRevision += 1
+                    self.channelsOnlyChange = false
+                } catch {
+                    AppLog.provider.notice("Background refresh of \(unit.rawValue, privacy: .public) failed; keeping the existing copy.")
                 }
-                guard !Task.isCancelled,
-                      self.providers.activeConfiguration?.id == providerID else { return }
-                try await writer.finish()
-                await self.applyPreferences(bumpRevision: false)
-                self.vocabulary = await self.repository.searchVocabulary()
-                self.channelsOnlyChange = !parts.contains(.vod)
-                self.catalogRevision += 1
-                self.channelsOnlyChange = false
-                AppLog.app.info("Catalog refreshed in the background (parts \(parts.rawValue, privacy: .public)).")
-            } catch {
-                AppLog.provider.notice("Background refresh failed; keeping the existing catalog.")
             }
+            if refreshed == .all {
+                try? await self.database.setMeta(CatalogDatabase.MetaKey.relevanceRules, RelevanceFilter.rulesVersion)
+            }
+            self.vocabulary = await self.repository.searchVocabulary()
+            AppLog.app.info("Catalog refreshed in the background (parts \(refreshed.rawValue, privacy: .public)).")
         }
     }
 
@@ -493,9 +662,11 @@ public final class AppEnvironment {
     }
 
     private func markPhase(_ phase: ImportPhase) {
-        let order = ImportPhase.allCases
-        guard let idx = order.firstIndex(of: phase) else { return }
-        reachedPhases.formUnion(order.prefix(idx + 1))
+        // Passes run in whichever order the chosen mode needs, so a phase
+        // implies nothing about the others — except that we're connected.
+        reachedPhases.insert(.connecting)
+        reachedPhases.insert(phase)
+        unitPhases.insert(phase)
     }
 
     /// Make `config` active and load its catalog. The store keeps one provider's
@@ -882,4 +1053,19 @@ public final class AppEnvironment {
         let payload = TopShelfPayload(continueWatching: continueItems, recentlyAdded: recentItems)
         await Task.detached { TopShelfStore.save(payload) }.value
     }
+}
+
+
+/// How far the first import has come for one mode: its steps, the one
+/// running, and whether it's queued behind the other mode's pass.
+public struct ModeLoadProgress: Equatable, Sendable {
+    public let mode: AppMode
+    public let steps: [String]
+    /// Index into `steps` of the step running now.
+    public let current: Int
+    /// Set while the other mode's lists are downloading and ours wait.
+    public let waitingOn: AppMode?
+
+    /// Steps done, as a fraction of all.
+    public var fraction: Double { Double(current) / Double(max(steps.count, 1)) }
 }

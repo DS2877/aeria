@@ -17,7 +17,8 @@ enum HomeSnapshotStore {
     /// v2: `HomeCard.isNew`.
     /// v3: `HomeRow.style`.
     /// v4: `HomeContent.liveHeroes`; one snapshot per mode (TV / Movies & Series).
-    private static let version = 4
+    /// v5: `HomeContent.tv` — the rebuilt TV Home.
+    private static let version = 5
 
     private struct Envelope: Codable {
         let version: Int
