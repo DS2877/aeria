@@ -158,8 +158,8 @@ struct SidebarShell: View {
                 // `.menuReturnsToSidebar()` to its root view, inside its
                 // NavigationStack — so on a pushed detail screen Menu pops back
                 // one step first. (Attached here, around the whole stack, it
-                // swallowed Menu on detail screens too.) On Home, Menu is left
-                // alone so it backgrounds the app, per the HIG.
+                // swallowed Menu on detail screens too.) Home does the same:
+                // Menu → the rail → the TV / Movies picker → out of the app.
                 .environment(\.contentFocusScope, contentScope)
                 .environment(\.sectionDiveToken, diveToken)
                 .environment(\.returnToSidebar, {

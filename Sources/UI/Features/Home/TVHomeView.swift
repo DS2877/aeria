@@ -12,6 +12,14 @@ struct TVHomeLayout: View {
     /// Open a channel's page (its schedule).
     let onOpen: (CatalogID) -> Void
 
+    @Environment(\.sectionDiveToken) private var shellDiveToken
+    @Environment(\.isEnabled) private var isEnabled
+    /// Bumped once when the layout first appears: the shell's own "land on
+    /// Home's first item" can fire before the shelves exist (a first build),
+    /// which left focus in the sidebar.
+    @State private var launchBump = 0
+    @State private var claimedFocus = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -27,6 +35,13 @@ struct TVHomeLayout: View {
                 }
             }
             .padding(.bottom, Metrics.space7)
+        }
+        .environment(\.sectionDiveToken, shellDiveToken &+ launchBump)
+        .task {
+            guard !claimedFocus else { return }
+            claimedFocus = true
+            try? await Task.sleep(for: .milliseconds(250))
+            if isEnabled { launchBump &+= 1 }
         }
     }
 }
@@ -179,6 +194,11 @@ private struct ChannelBackdrop: View {
         let words = name.split(whereSeparator: { $0 == " " || $0 == "|" || $0 == ":" })
             .map(String.init)
             .filter { !noise.contains($0.lowercased()) && !$0.hasPrefix("[") }
+        // One word ending in a number keeps it: "Aurora2" → "A2".
+        if words.count == 1, let word = words.first, let first = word.first, !first.isNumber {
+            let digits = word.reversed().prefix { $0.isNumber }
+            if !digits.isEmpty { return (String(first) + String(digits.reversed().prefix(2))).uppercased() }
+        }
         let picked = words.prefix(2).compactMap { word -> String? in
             word.first.map { $0.isNumber ? String(word.prefix(2)) : String($0) }
         }

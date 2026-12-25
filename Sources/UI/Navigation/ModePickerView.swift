@@ -197,12 +197,12 @@ private struct LiveNowShowcase: View {
                                 monogram(row.channel)
                             }
                         }
-                        .frame(width: 96, height: 60)
+                        .frame(width: 120, height: 74)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 5) {
                             Text(row.title)
-                                .font(.system(size: 26, weight: .semibold))
+                                .font(.system(size: 30, weight: .semibold))
                                 .foregroundStyle(Palette.textPrimary)
                                 .lineLimit(1)
                             HStack(spacing: Metrics.space1) {
@@ -218,8 +218,7 @@ private struct LiveNowShowcase: View {
                 }
             }
             .padding(.horizontal, Metrics.space4)
-            .padding(.top, Metrics.space3)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
 

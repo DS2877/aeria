@@ -48,6 +48,9 @@ struct HomeView: View {
                 }
             }
             .transition(.opacity)
+            // Menu on Home: to the rail first (then the picker, then out) —
+            // the same steps as every other section.
+            .menuReturnsToSidebar()
             // Skeleton → real content cross-fades instead of snapping. The
             // shelves the full pass adds settle in the same way.
             .animation(.easeInOut(duration: 0.32), value: contentFingerprint)
