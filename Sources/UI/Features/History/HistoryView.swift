@@ -105,10 +105,11 @@ struct HistoryView: View {
         HStack {
             Text("History").font(.dsTitle).accessibilityAddTraits(.isHeader)
             Spacer()
-            Button(role: .destructive) { confirmClear = true } label: {
+            // Quiet until it's used — the alert carries the warning.
+            Button { confirmClear = true } label: {
                 Label("Clear All", systemImage: "trash")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SecondaryButtonStyle())
         }
         .padding(.horizontal, Metrics.screenMargin)
         .padding(.top, Metrics.space4)

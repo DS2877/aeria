@@ -25,10 +25,10 @@ struct ChannelHistoryView: View {
                             HStack {
                                 Text("Recently Watched").font(.dsTitle).accessibilityAddTraits(.isHeader)
                                 Spacer()
-                                Button(role: .destructive) { confirmClear = true } label: {
+                                Button { confirmClear = true } label: {
                                     Label("Clear", systemImage: "trash")
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(SecondaryButtonStyle())
                             }
                             .padding(.horizontal, Metrics.screenMargin)
                             .padding(.top, Metrics.space4)

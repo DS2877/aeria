@@ -321,7 +321,7 @@ public final class HomeViewModel {
         let lineUpLive = forYou.filter { onNow($0) != nil }
         let featured: (id: String, title: String, channels: [Channel])
         if !recent.isEmpty {
-            featured = ("tv-continue", "Continue Watching", Array(recent.prefix(8)))
+            featured = ("tv-continue", "Jump Back In", Array(recent.prefix(8)))
         } else if !favorites.isEmpty {
             featured = ("tv-favorites", "Your Channels", Array(liveFirst(favorites).prefix(8)))
         } else {

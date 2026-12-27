@@ -314,7 +314,7 @@ struct GuideView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(.easeOut(duration: 0.15), value: focusedEvent)
 
-            previewWindow
+            previewWindow(focusedRow: paneEvent(model)?.row)
         }
         .frame(height: Self.paneHeight)
     }
@@ -323,17 +323,26 @@ struct GuideView: View {
     private static let previewWidth: CGFloat = paneHeight * 16 / 9
 
     @ViewBuilder
-    private var previewWindow: some View {
+    private func previewWindow(focusedRow: GuideChannelRow?) -> some View {
         ZStack {
             if let item = previewItem {
                 GuidePreviewPlayer(item: item)
                     .transition(.opacity)
+            } else if let row = focusedRow {
+                // Not an empty box: the focused channel, and what a click does.
+                ChannelArt(name: row.name, logoURL: row.logoURL)
+                    .overlay(alignment: .bottom) {
+                        Label("Select to preview", systemImage: "play.fill")
+                            .font(.dsTag)
+                            .foregroundStyle(.white.opacity(0.85))
+                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .padding(14)
+                    }
+                    .transition(.opacity)
             } else {
                 RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
                     .fill(Palette.surface)
-                Image(systemName: "play.tv")
-                    .font(.system(size: 54, weight: .light))
-                    .foregroundStyle(Palette.textTertiary)
             }
         }
         .frame(width: Self.previewWidth, height: Self.paneHeight)
@@ -379,10 +388,23 @@ struct GuideView: View {
                         Button {
                             activate(row)
                         } label: {
-                            ProgrammeCell(event: event, now: now)
+                            ProgrammeCell(event: event, now: now,
+                                          reminded: env.reminders.isSet(channelID: row.id, start: event.start))
                         }
                         .buttonStyle(.card)
                         .focused($focusedEvent, equals: event.id)
+                        .contextMenu {
+                            if event.start > now {
+                                let isSet = env.reminders.isSet(channelID: row.id, start: event.start)
+                                Button {
+                                    env.reminders.toggle(channelID: row.id, channelName: row.name,
+                                                         title: event.title, start: event.start)
+                                } label: {
+                                    Label(isSet ? "Remove Reminder" : "Remind Me",
+                                          systemImage: isSet ? "bell.slash" : "bell")
+                                }
+                            }
+                        }
                         .accessibilityLabel("\(row.name), \(event.start.formatted(date: .omitted, time: .shortened)), \(event.title)\(event.isLive(at: now) ? ", on now" : "")")
                     }
                 }
@@ -397,6 +419,7 @@ struct GuideView: View {
 private struct ProgrammeCell: View {
     let event: EPGEvent
     let now: Date
+    var reminded = false
 
     private var live: Bool { event.isLive(at: now) }
 
@@ -406,6 +429,12 @@ private struct ProgrammeCell: View {
                 Text(event.start.formatted(date: .omitted, time: .shortened))
                     .font(.dsCaption).foregroundStyle(live ? Palette.accent : Palette.textTertiary)
                 if live { LiveBadge() }
+                if reminded {
+                    Image(systemName: "bell.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Palette.accent)
+                        .accessibilityLabel("Reminder set")
+                }
             }
             Text(event.title)
                 .font(.dsCardTitle)

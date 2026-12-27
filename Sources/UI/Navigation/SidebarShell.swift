@@ -90,6 +90,10 @@ struct SidebarShell: View {
     @State private var diveToken = 0
     /// Home is showing the full loading panel — the corner pill would repeat it.
     @State private var fullLoadingShown = false
+    /// A programme reminder that's starting now, and the channel it opened.
+    @State private var dueReminder: Reminder?
+    @State private var reminderChannel: CatalogID?
+    @State private var shownSince: Date?
 
     private var lastSectionKey: String { Self.lastSectionKey(mode) }
     private static func lastSectionKey(_ mode: AppMode) -> String { "sidebar.lastSection.v1.\(mode.rawValue)" }
@@ -169,6 +173,45 @@ struct SidebarShell: View {
         }
         .background(Palette.canvas.ignoresSafeArea())
         .overlay(alignment: .leading) { rail }
+        // A reminder starting: a banner at the top; Play/Pause watches it.
+        .overlay(alignment: .top) {
+            if let reminder = dueReminder {
+                ReminderBanner(reminder: reminder)
+                    .padding(.top, Metrics.space4)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.45), value: dueReminder)
+        .onPlayPauseCommand {
+            guard let reminder = dueReminder else { return }
+            env.reminders.finish(reminder)
+            dueReminder = nil
+            reminderChannel = CatalogID(rawValue: reminder.channelID)
+        }
+        .liveChannelPlayer($reminderChannel)
+        .task {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-AeriaReminderPreview") {
+                try? await Task.sleep(for: .seconds(2))
+                shownSince = Date().addingTimeInterval(3600)   // stays up for the screenshot
+                dueReminder = Reminder(id: "preview", channelID: "preview", channelName: "Arena Sport 1",
+                                       title: "Ice Hockey Live", start: Date().addingTimeInterval(30))
+            }
+            #endif
+            while !Task.isCancelled {
+                if let shown = dueReminder {
+                    // Up for a minute and a half, then it's dealt with.
+                    if let since = shownSince, Date().timeIntervalSince(since) > 90 {
+                        env.reminders.finish(shown)
+                        dueReminder = nil
+                    }
+                } else if let next = env.reminders.due(at: Date()) {
+                    shownSince = Date()
+                    dueReminder = next
+                }
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
         .onChange(of: env.activeProvider?.id) { _, _ in
             // A different library — nothing the old models hold is valid.
             models.reset()

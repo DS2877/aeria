@@ -112,14 +112,11 @@ struct ChannelDetailView: View {
     @ViewBuilder
     private func header(_ channel: Channel) -> some View {
         HStack(alignment: .bottom, spacing: Metrics.space4) {
-            if let logo = channel.logoURL {
-                CachedImage(url: logo, contentMode: .fit, size: .logo) { EmptyView() }
-                    .frame(width: 150, height: 150)
-                    .padding(Metrics.space2)
-                    .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous).strokeBorder(Palette.hairline))
-                    .accessibilityHidden(true)
-            }
+            ChannelArt(name: channel.name, logoURL: channel.logoURL)
+                .frame(width: 320, height: 180)
+                .clipShape(RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous).strokeBorder(Palette.hairline))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Metrics.space2) {
                 Text(channel.name).font(.dsHero).tracking(Metrics.heroTracking).lineLimit(2)
                 MetadataLine([
@@ -170,30 +167,48 @@ struct ChannelDetailView: View {
     @ViewBuilder
     private var laterToday: some View {
         let items = upcoming
-        if !items.isEmpty {
+        if !items.isEmpty, let channel {
             VStack(alignment: .leading, spacing: Metrics.space2) {
-                Text("Later today").font(.dsSectionHeader).foregroundStyle(Palette.textPrimary)
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space2) {
+                    Text("Later today").font(.dsSectionHeader).foregroundStyle(Palette.textPrimary)
+                    Text("Select a programme to be reminded when it starts")
+                        .font(.dsCaption).foregroundStyle(Palette.textTertiary)
+                }
                 ForEach(items) { event in
-                    HStack(alignment: .top, spacing: Metrics.space3) {
-                        Text(timeLabel(event.start))
-                            .font(.dsCardTitle).foregroundStyle(Palette.textSecondary)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .fixedSize()
-                            // Room for "12:00 AM" (12-hour regions) as well as "00:00".
-                            .frame(minWidth: 130, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(event.title).font(.dsCardTitle).foregroundStyle(Palette.textPrimary).lineLimit(1)
-                            if let subtitle = event.subtitle ?? event.category, !subtitle.isEmpty {
-                                Text(subtitle).font(.dsTag).foregroundStyle(Palette.textTertiary).lineLimit(1)
+                    let isSet = env.reminders.isSet(channelID: channel.id, start: event.start)
+                    Button {
+                        env.reminders.toggle(channelID: channel.id, channelName: channel.name,
+                                             title: event.title, start: event.start)
+                    } label: {
+                        HStack(alignment: .center, spacing: Metrics.space3) {
+                            Text(timeLabel(event.start))
+                                .font(.dsCardTitle)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize()
+                                // Room for "12:00 AM" (12-hour regions) as well as "00:00".
+                                .frame(minWidth: 130, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(event.title).font(.dsCardTitle).lineLimit(1)
+                                if let subtitle = event.subtitle ?? event.category, !subtitle.isEmpty {
+                                    Text(subtitle).font(.dsTag).opacity(0.65).lineLimit(1)
+                                }
                             }
+                            Spacer(minLength: Metrics.space2)
+                            Image(systemName: isSet ? "bell.fill" : "bell")
+                                .font(.system(size: 24, weight: .semibold))
+                                .foregroundStyle(isSet ? Palette.accent : Palette.textTertiary)
+                                .symbolEffect(.bounce, value: isSet)
                         }
-                        Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 6)
-                    .accessibilityElement(children: .combine)
+                    .buttonStyle(RowButtonStyle())
+                    .frame(maxWidth: 1100, alignment: .leading)
+                    .accessibilityLabel("\(timeLabel(event.start)), \(event.title)")
+                    .accessibilityValue(isSet ? "Reminder set" : "")
+                    .accessibilityHint(isSet ? "Removes the reminder" : "Reminds you when it starts")
                 }
             }
+            .focusSection()
         }
     }
 

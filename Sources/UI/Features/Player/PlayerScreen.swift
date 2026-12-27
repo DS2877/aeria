@@ -42,6 +42,9 @@ struct PlayerScreen: View {
     /// The channel most recently asked for — a slower, earlier zap that
     /// resolves after it is dropped.
     @State private var pendingZapID: CatalogID?
+    /// The channel before this one — "Last Channel" flips back to it, the
+    /// recall button every TV box has.
+    @State private var lastChannelID: CatalogID?
 
     /// Channel up/down for the VLC engine (nil when there's nothing to zap to).
     private var vlcZap: (@MainActor (Int) -> Void)? {
@@ -167,7 +170,8 @@ struct PlayerScreen: View {
                         channelActions: canZap ? SystemPlayerView.ChannelActions(
                             openList: { showChannelPanel = true },
                             next: { zap(offset: 1) },
-                            previous: { zap(offset: -1) }
+                            previous: { zap(offset: -1) },
+                            recall: { recallLastChannel() }
                         ) : nil,
                         onSleep: item.isLive ? nil : { model.setSleepTimer(minutes: $0) },
                         allowsSpeeds: !item.isLive,
@@ -254,8 +258,15 @@ struct PlayerScreen: View {
         switchTo(next)
     }
 
+    private func recallLastChannel() {
+        guard let id = lastChannelID,
+              let channel = currentLineup?.channels.first(where: { $0.id == id }) else { return }
+        switchTo(channel)
+    }
+
     private func switchTo(_ channel: Channel) {
         guard let makePlayback else { return }
+        if let from = currentLineup?.currentID, from != channel.id { lastChannelID = from }
         // Move the lineup now, so quick presses step one channel each; only
         // the latest request is played when the lookups finish.
         currentLineup = currentLineup?.moved(to: channel.id)
@@ -401,6 +412,7 @@ struct SystemPlayerView: UIViewControllerRepresentable {
         var openList: () -> Void
         var next: () -> Void
         var previous: () -> Void
+        var recall: () -> Void
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(actions: channelActions, onSleep: onSleep) }
@@ -435,6 +447,8 @@ struct SystemPlayerView: UIViewControllerRepresentable {
                          image: UIImage(systemName: "list.bullet")) { _ in coordinator.actions?.openList() },
                 UIAction(title: "Next Channel",
                          image: UIImage(systemName: "forward.end.fill")) { _ in coordinator.actions?.next() },
+                UIAction(title: "Last Channel",
+                         image: UIImage(systemName: "arrow.uturn.backward")) { _ in coordinator.actions?.recall() },
             ]
         }
 

@@ -22,6 +22,7 @@ public final class AppEnvironment {
     public let watchProgress: WatchProgressStore
     public let channelHistory: ChannelHistoryStore
     public let favorites: FavoritesStore
+    public let reminders = ReminderStore()
     public let providers: ProviderStore
     public let preferences: PreferencesStore
     public let parental: ParentalControlsStore

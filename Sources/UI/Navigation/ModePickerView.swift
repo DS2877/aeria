@@ -188,16 +188,8 @@ private struct LiveNowShowcase: View {
                 }
                 ForEach(rows) { row in
                     HStack(spacing: Metrics.space2) {
-                        ZStack {
-                            GeneratedArtwork(seed: row.channel)
-                            if let logo = row.logoURL {
-                                CachedImage(url: logo, contentMode: .fit, size: .logo) { monogram(row.channel) }
-                                    .padding(8)
-                            } else {
-                                monogram(row.channel)
-                            }
-                        }
-                        .frame(width: 120, height: 74)
+                        ChannelArt(name: row.channel, logoURL: row.logoURL)
+                            .frame(width: 120, height: 74)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 5) {
@@ -220,12 +212,6 @@ private struct LiveNowShowcase: View {
             .padding(.horizontal, Metrics.space4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
-    }
-
-    private func monogram(_ name: String) -> some View {
-        Text(name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
-            .font(.system(size: 22, weight: .bold, design: .rounded))
-            .foregroundStyle(.white.opacity(0.85))
     }
 }
 

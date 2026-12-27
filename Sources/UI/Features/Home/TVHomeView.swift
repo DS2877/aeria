@@ -74,6 +74,7 @@ private struct TVShelfView: View {
     let isFirst: Bool
     let onPlay: (CatalogID) -> Void
     let onOpen: (CatalogID) -> Void
+    @Environment(AppEnvironment.self) private var env
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space2) {
@@ -96,6 +97,16 @@ private struct TVShelfView: View {
                         }
                         .sectionEntryFocus(isFirst && index == 0)
                         .contextMenu {
+                            if shelf.style == .upcoming, let start = tile.start, let title = tile.programme {
+                                let isSet = env.reminders.isSet(channelID: tile.channelID, start: start)
+                                Button {
+                                    env.reminders.toggle(channelID: tile.channelID, channelName: tile.channelName,
+                                                         title: title, start: start)
+                                } label: {
+                                    Label(isSet ? "Remove Reminder" : "Remind Me",
+                                          systemImage: isSet ? "bell.slash" : "bell")
+                                }
+                            }
                             ChannelContextMenu(channelID: tile.channelID) { onOpen(tile.channelID) }
                         }
                     }
@@ -116,6 +127,12 @@ private struct TVTileButton: View {
     let tile: TVTile
     let style: TVShelf.Style
     let action: () -> Void
+    @Environment(AppEnvironment.self) private var env
+
+    private var reminded: Bool {
+        guard style == .upcoming, let start = tile.start else { return false }
+        return env.reminders.isSet(channelID: tile.channelID, start: start)
+    }
 
     private var size: CGSize {
         style == .featured ? CGSize(width: 640, height: 360) : CGSize(width: 420, height: 236)
@@ -125,9 +142,10 @@ private struct TVTileButton: View {
         Button(action: action) {
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 ZStack(alignment: .bottomLeading) {
-                    ChannelBackdrop(name: tile.channelName, logoURL: tile.logoURL, style: style)
+                    ChannelArt(name: tile.channelName, logoURL: tile.logoURL,
+                               placement: style == .upcoming ? .trailing : .top)
                     if style == .upcoming {
-                        UpcomingCaption(tile: tile, now: context.date)
+                        UpcomingCaption(tile: tile, now: context.date, reminded: reminded)
                     } else {
                         LiveCaption(tile: tile, featured: style == .featured, now: context.date)
                     }
@@ -148,69 +166,6 @@ private struct TVTileButton: View {
                 : "\(tile.channelName), now playing \(programme)"
         }
         return tile.channelName
-    }
-}
-
-/// The channel's identity as the tile's image: its logo on a deep,
-/// per-channel tone — or a clean monogram when there's no logo.
-private struct ChannelBackdrop: View {
-    let name: String
-    let logoURL: URL?
-    let style: TVShelf.Style
-
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [tone(brightness: 0.34), tone(brightness: 0.13)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(colors: [.white.opacity(0.10), .clear],
-                           center: .init(x: 0.5, y: 0.28), startRadius: 0, endRadius: 320)
-            GeometryReader { geo in
-                Group {
-                    if let logoURL {
-                        CachedImage(url: logoURL, contentMode: .fit, size: .logo) { monogram(geo.size) }
-                            .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
-                    } else {
-                        monogram(geo.size)
-                    }
-                }
-                .frame(width: geo.size.width * 0.42, height: geo.size.height * (style == .upcoming ? 0.30 : 0.36))
-                .position(x: style == .upcoming ? geo.size.width * 0.74 : geo.size.width * 0.5,
-                          y: geo.size.height * (style == .upcoming ? 0.26 : 0.30))
-                .opacity(style == .upcoming ? 0.75 : 1)
-            }
-        }
-    }
-
-    private func monogram(_ size: CGSize) -> some View {
-        Text(Self.initials(name))
-            .font(.system(size: size.height * 0.24, weight: .heavy, design: .rounded))
-            .foregroundStyle(.white.opacity(0.92))
-            .minimumScaleFactor(0.5)
-    }
-
-    /// "SE | Aurora 1 HD" → "A1"; tags and quality markers ignored.
-    static func initials(_ name: String) -> String {
-        let noise: Set<String> = ["hd", "fhd", "uhd", "sd", "4k", "se", "tv", "|", "-", "1080p", "720p"]
-        let words = name.split(whereSeparator: { $0 == " " || $0 == "|" || $0 == ":" })
-            .map(String.init)
-            .filter { !noise.contains($0.lowercased()) && !$0.hasPrefix("[") }
-        // One word ending in a number keeps it: "Aurora2" → "A2".
-        if words.count == 1, let word = words.first, let first = word.first, !first.isNumber {
-            let digits = word.reversed().prefix { $0.isNumber }
-            if !digits.isEmpty { return (String(first) + String(digits.reversed().prefix(2))).uppercased() }
-        }
-        let picked = words.prefix(2).compactMap { word -> String? in
-            word.first.map { $0.isNumber ? String(word.prefix(2)) : String($0) }
-        }
-        return picked.joined().uppercased().isEmpty ? String(name.prefix(2)).uppercased() : picked.joined().uppercased()
-    }
-
-    /// A stable hue per channel, kept dark and only gently saturated.
-    private func tone(brightness: Double) -> Color {
-        var hash: UInt64 = 5381
-        for byte in name.utf8 { hash = (hash &* 33) &+ UInt64(byte) }
-        let hue = Double(hash % 360) / 360
-        return Color(hue: hue, saturation: 0.42, brightness: brightness)
     }
 }
 
@@ -277,6 +232,7 @@ private struct LiveCaption: View {
 private struct UpcomingCaption: View {
     let tile: TVTile
     let now: Date
+    var reminded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -285,9 +241,12 @@ private struct UpcomingCaption: View {
                     .font(.system(size: 44, weight: .bold))
                     .foregroundStyle(.white)
                     .monospacedDigit()
-                Text(until(start))
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Palette.accent)
+                HStack(spacing: 6) {
+                    if reminded { Image(systemName: "bell.fill") }
+                    Text(until(start))
+                }
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Palette.accent)
             }
             Spacer(minLength: 0)
             Text(tile.programme ?? "")

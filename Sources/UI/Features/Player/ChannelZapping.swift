@@ -113,6 +113,9 @@ struct ChannelZapPanel: View {
                 Image(systemName: "play.fill")
                     .font(.system(size: 20))
                     .foregroundStyle(channel.id == lineup.currentID ? Palette.accent : .clear)
+                ChannelArt(name: channel.name, logoURL: channel.logoURL)
+                    .frame(width: 112, height: 63)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(channel.name)
                         .font(.dsCardTitle)

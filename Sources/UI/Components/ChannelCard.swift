@@ -39,14 +39,7 @@ public struct ChannelCard: View {
         VStack(alignment: .leading, spacing: Metrics.space1 + 2) {
             Button(action: action) {
                 ZStack {
-                    GeneratedArtwork(seed: name)
-
-                    if let logoURL {
-                        CachedImage(url: logoURL, contentMode: .fit, size: .logo) { monogram }
-                            .padding(Metrics.space3)
-                    } else {
-                        monogram
-                    }
+                    ChannelArt(name: name, logoURL: logoURL)
 
                     if quality > .unknown || (channelNumber ?? 0) > 0 {
                         VStack {
@@ -69,7 +62,7 @@ public struct ChannelCard: View {
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
                                 Rectangle().fill(.white.opacity(0.18))
-                                Rectangle().fill(Palette.accent)
+                                Rectangle().fill(.white.opacity(0.9))
                                     .frame(width: geo.size.width * Swift.min(1, Swift.max(0, nowProgress)))
                             }
                         }
@@ -117,11 +110,5 @@ public struct ChannelCard: View {
                 .font(.dsCaption)
                 .foregroundStyle(Palette.textTertiary)
         }
-    }
-
-    private var monogram: some View {
-        Text(name.split(separator: " ").compactMap(\.first).prefix(2).map(String.init).joined().uppercased())
-            .font(.system(size: 26, weight: .semibold, design: .rounded))
-            .foregroundStyle(.white.opacity(0.30))
     }
 }

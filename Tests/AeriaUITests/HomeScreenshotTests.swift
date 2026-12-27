@@ -252,6 +252,15 @@ final class HomeScreenshotTests: XCTestCase {
         }
     }
 
+    /// The "starting now" banner a programme reminder shows over any screen.
+    func testReminderBanner() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AeriaScreenshots", "-AeriaMode", "tv", "-AeriaReminderPreview"]
+        app.launch()
+        sleep(10)
+        snap("71-reminder-banner")
+    }
+
     /// TV mode's rail: Live TV, Guide, Favorites, History — each click enters it.
     func testTVSidebarWalk() {
         let app = XCUIApplication()
