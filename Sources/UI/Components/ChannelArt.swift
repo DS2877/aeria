@@ -66,7 +66,7 @@ struct ChannelArt: View {
             .lineLimit(1)
     }
 
-    /// "SE | Aurora 1 HD" → "A1", "Aurora2" → "A2"; tags and quality markers ignored.
+    /// "SE | Aurora 1 HD" → "A1", "Aurora2" → "A2", "Arena Sport 1" → "AS1"; tags and quality markers ignored.
     static func initials(_ name: String) -> String {
         let noise: Set<String> = ["hd", "fhd", "uhd", "sd", "4k", "se", "tv", "|", "-", "1080p", "720p"]
         let words = name.split(whereSeparator: { $0 == " " || $0 == "|" || $0 == ":" })
@@ -76,7 +76,7 @@ struct ChannelArt: View {
             let digits = word.reversed().prefix { $0.isNumber }
             if !digits.isEmpty { return (String(first) + String(digits.reversed().prefix(2))).uppercased() }
         }
-        let picked = words.prefix(2).compactMap { word -> String? in
+        let picked = words.prefix(3).compactMap { word -> String? in
             word.first.map { $0.isNumber ? String(word.prefix(2)) : String($0) }
         }.joined().uppercased()
         return picked.isEmpty ? String(name.prefix(2)).uppercased() : picked

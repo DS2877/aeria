@@ -12,8 +12,9 @@ public enum Palette {
 
     // Apple's on-dark label ramp — crisp white down to a quiet tertiary grey.
     public static let textPrimary = Color(red: 0.961, green: 0.961, blue: 0.969)     // #F5F5F7
-    public static let textSecondary = Color(red: 0.596, green: 0.596, blue: 0.624)   // #98989F
-    public static let textTertiary = Color(red: 0.388, green: 0.388, blue: 0.400)    // #636366
+    public static let textSecondary = Color(red: 0.663, green: 0.663, blue: 0.698)   // #A9A9B2
+    /// Still readable from the sofa: about 5:1 on the canvas.
+    public static let textTertiary = Color(red: 0.522, green: 0.522, blue: 0.549)    // #85858C
 
     /// Single accent — a bright premium blue, tied to the Aeria+ mark. Used
     /// sparingly: progress fills, ratings, small selected-state marks, the app

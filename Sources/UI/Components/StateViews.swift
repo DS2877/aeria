@@ -64,20 +64,37 @@ public struct ErrorStateView: View {
                 .frame(maxWidth: 720)
 
             HStack(spacing: Metrics.space2) {
-                ForEach(Array(error.recoveryActions.enumerated()), id: \.offset) { _, recovery in
-                    Button(recovery.label) {
-                        switch recovery {
-                        case .retry, .checkConnection: onRetry?()
-                        case .editProvider: onEditProvider?()
-                        }
+                ForEach(Array(usableActions.enumerated()), id: \.offset) { index, recovery in
+                    if index == 0 {
+                        button(recovery).buttonStyle(PrimaryButtonStyle())
+                    } else {
+                        button(recovery).buttonStyle(SecondaryButtonStyle())
                     }
-                    .buttonStyle(.bordered)
                 }
             }
             .padding(.top, Metrics.space2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(Metrics.space6)
+    }
+
+    /// Only what this screen can actually do — never a button that does nothing.
+    private var usableActions: [ProviderError.RecoveryAction] {
+        error.recoveryActions.filter { action in
+            switch action {
+            case .retry, .checkConnection: return onRetry != nil
+            case .editProvider: return onEditProvider != nil
+            }
+        }
+    }
+
+    private func button(_ recovery: ProviderError.RecoveryAction) -> some View {
+        Button(recovery.label) {
+            switch recovery {
+            case .retry, .checkConnection: onRetry?()
+            case .editProvider: onEditProvider?()
+            }
+        }
     }
 }
 
@@ -132,7 +149,7 @@ public struct SkeletonGuide: View {
                         .padding(.horizontal, Metrics.screenMargin)
                     HStack(spacing: Metrics.space1) {
                         ForEach(0..<4, id: \.self) { _ in
-                            SkeletonBox().frame(width: 248, height: 118)
+                            SkeletonBox().frame(width: 264, height: 132)
                         }
                     }
                     .padding(.horizontal, Metrics.screenMargin)

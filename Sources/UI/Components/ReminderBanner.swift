@@ -38,9 +38,10 @@ struct ReminderBanner: View {
             .background(.white, in: Capsule())
         }
         .padding(Metrics.space2)
-        .frame(width: 980)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Palette.hairline))
+        .frame(width: 860)
+        // Solid: a material over a near-black screen all but disappears.
+        .background(Palette.surfaceElevated, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.14)))
         .shadow(color: .black.opacity(0.5), radius: 30, y: 12)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(reminder.title) on \(reminder.channelName) is starting. Press Play Pause to watch.")

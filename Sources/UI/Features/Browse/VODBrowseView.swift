@@ -23,7 +23,7 @@ struct VODBrowseView: View {
     @State private var focusFirstAfterLoad = false
     @Environment(\.sectionDiveToken) private var shellDiveToken
 
-    private let columns = Array(repeating: GridItem(.fixed(Metrics.posterWidth), spacing: Metrics.cardSpacing),
+    private let columns = Array(repeating: GridItem(.fixed(Metrics.posterWidth), spacing: Metrics.cardSpacing, alignment: .top),
                                 count: 5)
 
     var body: some View {
@@ -332,7 +332,7 @@ struct VODBrowseView: View {
             picks.append(("Music & concerts", "music.note", { $0.music = .only }))
         }
         return VStack(alignment: .leading, spacing: Metrics.space2) {
-            Text("Quick picks").font(.dsSectionHeader).foregroundStyle(Palette.textPrimary)
+            Text("Quick Picks").font(.dsSectionHeader).foregroundStyle(Palette.textPrimary)
                 .padding(.horizontal, Metrics.screenMargin)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Metrics.space2) {

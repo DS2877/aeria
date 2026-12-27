@@ -29,8 +29,8 @@ struct TVHomeLayout: View {
             VStack(alignment: .leading, spacing: 0) {
                 TVHomeHeader()
                     .padding(.horizontal, Metrics.screenMargin)
-                    .padding(.top, Metrics.space5)
-                    .padding(.bottom, Metrics.space3)
+                    .padding(.top, Metrics.space2)
+                    .padding(.bottom, Metrics.space5)
 
                 LazyVStack(alignment: .leading, spacing: Metrics.space5) {
                     ForEach(Array(content.shelves.enumerated()), id: \.element.id) { index, shelf in
@@ -192,7 +192,7 @@ private struct LiveCaption: View {
             HStack(spacing: 8) {
                 if tile.programme != nil { LiveBadge() }
                 Text(tile.channelName.uppercased())
-                    .font(.system(size: featured ? 20 : 17, weight: .semibold))
+                    .font(.system(size: featured ? 21 : 18, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.75))
                     .lineLimit(1)
             }
@@ -202,7 +202,7 @@ private struct LiveCaption: View {
                 .lineLimit(featured ? 2 : 1)
             if let meta = metaLine {
                 Text(meta)
-                    .font(.system(size: featured ? 22 : 18, weight: .medium))
+                    .font(.system(size: featured ? 23 : 20, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(1)
             }
@@ -256,7 +256,7 @@ private struct UpcomingCaption: View {
                     if reminded { Image(systemName: "bell.fill") }
                     Text(until(start))
                 }
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Palette.accent)
             }
             Spacer(minLength: 0)
@@ -265,7 +265,7 @@ private struct UpcomingCaption: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
             Text(tile.channelName)
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
         }

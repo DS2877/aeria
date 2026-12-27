@@ -63,7 +63,7 @@ struct ModePickerView: View {
                 .font(.dsCaption)
                 .foregroundStyle(Palette.textTertiary)
         } else {
-            Text("Press Menu on Home to switch at any time")
+            Text("You can switch any time from the menu")
                 .font(.dsCaption)
                 .foregroundStyle(Palette.textTertiary)
         }
@@ -189,12 +189,12 @@ private struct LiveNowShowcase: View {
                 ForEach(rows) { row in
                     HStack(spacing: Metrics.space2) {
                         ChannelArt(name: row.channel, logoURL: row.logoURL)
-                            .frame(width: 120, height: 74)
+                            .frame(width: 108, height: 62)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 5) {
                             Text(row.title)
-                                .font(.system(size: 30, weight: .semibold))
+                                .font(.system(size: 28, weight: .semibold))
                                 .foregroundStyle(Palette.textPrimary)
                                 .lineLimit(1)
                             HStack(spacing: Metrics.space1) {

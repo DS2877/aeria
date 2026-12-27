@@ -19,7 +19,8 @@ struct ChannelLineup {
     }
 }
 
-/// Brief overlay shown at the bottom of the picture when a channel changes,
+/// Brief overlay shown in the top corner of the picture (clear of the
+/// transport bar's title) when a channel changes,
 /// like a TV's channel banner. Auto-dismissed by the caller.
 struct ChannelBanner: View {
     struct Info: Identifiable, Equatable {
@@ -27,29 +28,33 @@ struct ChannelBanner: View {
         let channelName: String
         let category: String
         let nowPlaying: String?
+        var logoURL: URL? = nil
     }
 
     let info: Info
 
     var body: some View {
         HStack(spacing: Metrics.space2) {
-            Image(systemName: "tv")
-                .font(.system(size: 30))
-                .foregroundStyle(Palette.accent)
+            ChannelArt(name: info.channelName, logoURL: info.logoURL)
+                .frame(width: 128, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
                 Text(info.channelName)
                     .font(.dsCardTitle)
                     .foregroundStyle(.white)
-                Text(info.nowPlaying.map { "Now: \($0)" } ?? info.category)
+                Text(info.nowPlaying ?? info.category)
                     .font(.dsCaption)
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(.white.opacity(0.75))
             }
+            .lineLimit(1)
+            .frame(maxWidth: 620, alignment: .leading)
+            .fixedSize(horizontal: true, vertical: false)
         }
-        .padding(.horizontal, Metrics.space3)
-        .padding(.vertical, Metrics.space2)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous))
+        .padding(.trailing, Metrics.space2)
+        .padding(Metrics.space2)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(Palette.hairline)
         )
     }
@@ -68,6 +73,8 @@ struct ChannelZapPanel: View {
 
     @FocusState private var focused: CatalogID?
     @State private var nowByID: [CatalogID: String] = [:]
+    /// Channels already looked up.
+    @State private var asked: Set<CatalogID> = []
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -101,10 +108,23 @@ struct ChannelZapPanel: View {
             .frame(maxWidth: 900, alignment: .leading)
         }
         .onExitCommand { onClose() }
-        .task {
-            guard let nowTexts else { return }
-            nowByID = await nowTexts(Array(lineup.channels.prefix(80)))
+        // What's on, for the channels around where you are — a big line-up
+        // opened far down (or scrolled) fills in as you go.
+        .task(id: focused) {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            await loadNow(around: focused ?? lineup.currentID)
         }
+    }
+
+    private func loadNow(around id: CatalogID) async {
+        guard let nowTexts, let index = lineup.channels.firstIndex(where: { $0.id == id }) else { return }
+        let range = max(0, index - 30)..<min(lineup.channels.count, index + 31)
+        let wanted = lineup.channels[range].filter { !asked.contains($0.id) }
+        // Top up in batches, not one row at a time while scrolling.
+        guard wanted.count > 12 || (asked.isEmpty && !wanted.isEmpty) else { return }
+        asked.formUnion(wanted.map(\.id))
+        nowByID.merge(await nowTexts(wanted)) { _, new in new }
     }
 
     private func row(_ channel: Channel) -> some View {

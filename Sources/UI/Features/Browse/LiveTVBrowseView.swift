@@ -211,7 +211,7 @@ struct LiveTVBrowseView: View {
     /// Click a channel → it plays (info and favourite are on long-press).
     @State private var watching: CatalogID?
 
-    private let columns = Array(repeating: GridItem(.fixed(Metrics.wideCardWidth), spacing: Metrics.cardSpacing),
+    private let columns = Array(repeating: GridItem(.fixed(Metrics.wideCardWidth), spacing: Metrics.cardSpacing, alignment: .top),
                                 count: 4)
 
     var body: some View {
@@ -273,10 +273,10 @@ struct LiveTVBrowseView: View {
                         LibraryLoadingPlaceholder().frame(minHeight: 400)
                     } else if model.rows.isEmpty && !model.isLoading {
                         EmptyStateView(
-                            icon: model.favoritesOnly ? "star" : "tv",
+                            icon: model.favoritesOnly ? "heart" : "tv",
                             title: model.favoritesOnly ? "No favorite channels" : "No channels",
                             message: model.favoritesOnly
-                                ? "Heart a channel from its detail screen to see it here."
+                                ? "Press and hold any channel and choose Add to Favorites."
                                 : "No channels in this category."
                         )
                         .frame(minHeight: 400)
@@ -328,10 +328,12 @@ struct LiveTVBrowseView: View {
         VStack(alignment: .leading, spacing: Metrics.space2) {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space2) {
                 Text("Live TV").font(.dsTitle).accessibilityAddTraits(.isHeader)
-                Text("\(model.total)").font(.dsCardTitle).foregroundStyle(Palette.textTertiary)
+                if model.total > 0 {
+                    Text("\(model.total)").font(.dsCardTitle).foregroundStyle(Palette.textTertiary)
+                }
                 Spacer()
                 HStack(spacing: Metrics.space1) {
-                    FilterChip(label: "★ Favorites", isSelected: model.favoritesOnly) {
+                    FilterChip(label: "Favorites", isSelected: model.favoritesOnly, icon: "heart.fill") {
                         model.favoritesOnly.toggle()
                     }
                     ForEach(ChannelSort.allCases, id: \.self) { option in

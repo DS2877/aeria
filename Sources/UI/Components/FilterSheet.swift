@@ -17,12 +17,12 @@ struct FilterSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space4) {
                 HStack {
-                    Text("Filters").font(.dsHero)
+                    Text("Filters").font(.dsTitle).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button("Reset") { working = CatalogFilter(sort: working.sort) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SecondaryButtonStyle())
                     Button("Apply") { filter = working; dismiss() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(PrimaryButtonStyle())
                 }
                 Group {
                     section("Sort") {
@@ -39,7 +39,7 @@ struct FilterSheet: View {
                         }
                     }
                     if !audio.isEmpty {
-                        section("Audio language") {
+                        section("Audio Language") {
                             chipRow(audio, id: \.self, label: \.displayName,
                                     isOn: { working.audioLanguages.contains($0) },
                                     toggle: { toggle(\.audioLanguages, $0) })
@@ -52,13 +52,13 @@ struct FilterSheet: View {
                                     toggle: { toggle(\.subtitleLanguages, $0) })
                         }
                     }
-                    section("Minimum quality") {
+                    section("Minimum Quality") {
                         let options: [VideoQuality] = [.hd, .fhd, .uhd]
                         chipRow(options, id: \.self, label: { $0.shortLabel + "+" },
                                 isOn: { working.minQuality == $0 },
                                 toggle: { working.minQuality = (working.minQuality == $0) ? nil : $0 })
                     }
-                    section("From year") {
+                    section("From Year") {
                         chipRow(years, id: \.self, label: { "\($0)+" },
                                 isOn: { working.minYear == $0 },
                                 toggle: { working.minYear = (working.minYear == $0) ? nil : $0 })
@@ -100,7 +100,10 @@ struct FilterSheet: View {
                     FilterChip(label: label(item), isSelected: isOn(item)) { toggle(item) }
                 }
             }
+            .padding(.vertical, Metrics.space1)
+            .padding(.horizontal, 4)
         }
+        .scrollClipDisabled()
         .focusSection()
     }
 }

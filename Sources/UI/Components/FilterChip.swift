@@ -6,52 +6,68 @@ public struct FilterChip: View {
     let label: String
     let isSelected: Bool
     let showsRemoveIcon: Bool
+    let icon: String?
     let action: () -> Void
-
-    @Environment(\.isFocused) private var isFocused
 
     public init(
         label: String,
         isSelected: Bool = false,
         showsRemoveIcon: Bool = false,
+        icon: String? = nil,
         action: @escaping () -> Void
     ) {
         self.label = label
         self.isSelected = isSelected
         self.showsRemoveIcon = showsRemoveIcon
+        self.icon = icon
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Text(label).font(.dsTag)
+                if let icon { Image(systemName: icon).font(.system(size: 16, weight: .semibold)) }
+                Text(label)
                 if showsRemoveIcon {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .bold))
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .bold))
                 }
             }
-            .padding(.horizontal, Metrics.space2)
-            .padding(.vertical, Metrics.space1 + 2)
-            .background(background, in: Capsule())
-            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 2))
-            .foregroundStyle(isFocused || isSelected ? Palette.textPrimary : Palette.textSecondary)
-            .scaleEffect(isFocused ? 1.06 : 1)
-            .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: isFocused ? 16 : 0, y: isFocused ? 8 : 0)
-            .animation(Metrics.focusAnimation, value: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ChipButtonStyle(isSelected: isSelected))
         .accessibilityLabel(showsRemoveIcon ? "Remove filter: \(label)" : label)
         .accessibilityAddTraits(isSelected && !showsRemoveIcon ? [.isButton, .isSelected] : .isButton)
     }
+}
 
-    private var background: Color {
-        if isFocused { return Palette.focusFill.opacity(0.16) }
-        return isSelected ? Palette.accentSoft : Palette.surface
+/// Focus fills the chip bright with a dark label, like every other button in
+/// the app; the accent outline means "on". The focus state is read inside the
+/// style — outside the button it is never reported.
+private struct ChipButtonStyle: ButtonStyle {
+    let isSelected: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        ChipBody(configuration: configuration, isSelected: isSelected)
     }
+}
 
-    private var borderColor: Color {
-        if isFocused { return Palette.accent }
-        return isSelected ? Palette.accent : Palette.hairline
+private struct ChipBody: View {
+    let configuration: ButtonStyleConfiguration
+    let isSelected: Bool
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .font(.dsTag)
+            .lineLimit(1)
+            .foregroundStyle(isFocused ? Palette.canvas : (isSelected ? Palette.textPrimary : Palette.textSecondary))
+            .padding(.horizontal, Metrics.space2 + 2)
+            .padding(.vertical, Metrics.space1 + 3)
+            .background(Capsule().fill(isFocused ? Palette.focusFill
+                                       : (isSelected ? Palette.accentSoft : Palette.surface)))
+            .overlay(Capsule().strokeBorder(isSelected ? Palette.accent : (isFocused ? .clear : Palette.hairline),
+                                            lineWidth: 2))
+            .scaleEffect(isFocused ? 1.06 : 1)
+            .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 16, y: 8)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(Metrics.focusAnimation, value: isFocused)
     }
 }

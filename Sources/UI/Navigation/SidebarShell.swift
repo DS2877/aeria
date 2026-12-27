@@ -148,7 +148,9 @@ struct SidebarShell: View {
                 .scaleEffect(railExpanded ? 0.92 : 1, anchor: .trailing)
                 .overlay {
                     Rectangle().fill(.black)
-                        .opacity(railExpanded ? 0.42 : 0)
+                        // While Home only shows its loading panel there's nothing to
+                        // focus but the menu — don't dim the progress with it.
+                        .opacity(railExpanded && !(fullLoadingShown && selection == .home) ? 0.42 : 0)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                 }
@@ -173,11 +175,11 @@ struct SidebarShell: View {
         }
         .background(Palette.canvas.ignoresSafeArea())
         .overlay(alignment: .leading) { rail }
-        // A reminder starting: a banner at the top; Play/Pause watches it.
-        .overlay(alignment: .top) {
+        // A reminder starting: a banner in the top corner; Play/Pause watches it.
+        .overlay(alignment: .topTrailing) {
             if let reminder = dueReminder {
                 ReminderBanner(reminder: reminder)
-                    .padding(.top, Metrics.space4)
+                    .padding(.top, Metrics.space2)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -692,9 +694,7 @@ private struct LibraryStatusPill: View {
                     HStack(spacing: Metrics.space1) {
                         Image(systemName: "exclamationmark.triangle.fill")
                         Text(error.title)
-                        Button("Retry") { Task { await env.bootstrap(forceReload: true) } }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                        FilterChip(label: "Try Again") { Task { await env.bootstrap(forceReload: true) } }
                     }
                 }
             case .idle, .ready, .loading:

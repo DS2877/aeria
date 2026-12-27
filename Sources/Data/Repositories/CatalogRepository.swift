@@ -26,7 +26,7 @@ public enum ChannelSort: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .number:  return "For you"
+        case .number:  return "For You"
         case .nameAsc: return "A–Z"
         }
     }

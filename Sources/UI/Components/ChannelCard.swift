@@ -35,6 +35,8 @@ public struct ChannelCard: View {
         self.action = action
     }
 
+    @FocusState private var isFocused: Bool
+
     public var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space1 + 2) {
             Button(action: action) {
@@ -66,12 +68,13 @@ public struct ChannelCard: View {
                                     .frame(width: geo.size.width * Swift.min(1, Swift.max(0, nowProgress)))
                             }
                         }
-                        .frame(height: 3)
+                        .frame(height: 4)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous))
             }
             .buttonStyle(.card)
+            .focused($isFocused)
             .sectionEntryTarget()
 
             VStack(alignment: .leading, spacing: 3) {
@@ -82,6 +85,7 @@ public struct ChannelCard: View {
                 metadataLine
             }
             .padding(.horizontal, 2)
+            .movesWithCardLift(isFocused, by: Metrics.wideLift)
         }
         .frame(width: Metrics.wideCardWidth, alignment: .leading)
         .accessibilityElement(children: .ignore)

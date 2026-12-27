@@ -53,18 +53,24 @@ struct DetailScaffold<Content: View>: View {
                 )
                 .overlay(
                     LinearGradient(
-                        colors: [Palette.canvas.opacity(0.85), Palette.canvas.opacity(0.3), .clear],
+                        colors: [Palette.canvas, Palette.canvas.opacity(0.35), .clear],
                         startPoint: .leading, endPoint: .trailing
                     )
                 )
+                // To the trailing edge of the screen, past the overscan margin.
+                .padding(.trailing, -130)
         } else {
             // No artwork: a restrained top glow, not a full smudge of colour.
             RadialGradient(
                 colors: [Palette.accent.opacity(0.09), .clear],
                 center: UnitPoint(x: 0.28, y: -0.1), startRadius: 0, endRadius: 620
             )
-            .frame(height: backdropHeight)
+            // Tall enough to fade out by itself — cut short it left a hard edge.
+            .frame(height: 900)
             .frame(maxWidth: .infinity)
+            .padding(.trailing, -130)
+            .frame(height: backdropHeight, alignment: .top)
+            .allowsHitTesting(false)
         }
     }
 }

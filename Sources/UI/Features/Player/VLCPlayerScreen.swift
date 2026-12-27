@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 /// Full-screen VLC playback with a lightweight custom transport (VLC has no
-/// native tvOS player UI). Siri Remote: Play/Pause toggles, left/right seek
-/// ±10s, up opens tracks, Menu exits.
+/// native tvOS player UI). Siri Remote: Play/Pause toggles, Menu exits. Films:
+/// left/right seek ±10s, up opens options. Live: left/right change channel, up
+/// opens the channel list, down goes to the last channel, click opens tracks.
 struct VLCPlayerScreen: View {
     let item: PlaybackItem
     var preferredAudio: [Language] = []
@@ -14,11 +15,16 @@ struct VLCPlayerScreen: View {
     /// Live: change channel (−1 / +1). ← / → on the remote, and buttons on the
     /// error screen.
     var onZap: (@MainActor (Int) -> Void)? = nil
+    /// Live: open the channel list / flip to the last channel.
+    var onChannels: (@MainActor () -> Void)? = nil
+    var onRecall: (@MainActor () -> Void)? = nil
+    /// The host has a sheet over us — not leaving, so keep playing.
+    var isCovered = false
+    @Binding var showTracks: Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var model: VLCPlayerModel?
     @State private var controlsVisible = true
-    @State private var showTracks = false
     @State private var hideWorkItem: DispatchWorkItem?
     /// The transport has no visible controls to focus, so the whole surface must
     /// hold focus or the remote's Play/Pause / arrows / Menu never reach us.
@@ -42,6 +48,7 @@ struct VLCPlayerScreen: View {
                 if case .failed(let error) = model.state {
                     VStack(spacing: Metrics.space3) {
                         ErrorStateView(error: error, onRetry: nil, onEditProvider: nil)
+                            .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: Metrics.space2) {
                             if let onZap {
                                 Button { onZap(-1) } label: { Label("Previous Channel", systemImage: "chevron.down") }
@@ -90,15 +97,19 @@ struct VLCPlayerScreen: View {
         .focused($surfaceFocused)
         .accessibilityLabel(item.title)
         .accessibilityValue(accessibilityStatus)
-        .accessibilityHint("Swipe left or right to seek. Press play-pause to pause or resume. Press Menu to exit.")
+        .accessibilityHint(item.isLive && onZap != nil
+            ? "Press left or right to change channel, up for the channel list, down for the last channel. Press Menu to exit."
+            : "Swipe left or right to seek. Press play-pause to pause or resume. Press Menu to exit.")
         .accessibilityAddTraits(.startsMediaSession)
         .onPlayPauseCommand { model?.togglePlayPause(); flashControls() }
+        .onTapGesture { if hasTracks { showTracks = true } else { flashControls() } }
         .onMoveCommand { direction in
             flashControls()
             switch direction {
             case .left:  if item.isLive, let onZap { onZap(-1) } else { scrub(by: -1) }
             case .right: if item.isLive, let onZap { onZap(1) } else { scrub(by: 1) }
-            case .up:    if hasTracks || !item.isLive { showTracks = true }
+            case .up:    if let onChannels { onChannels() } else if hasTracks { showTracks = true }
+            case .down:  onRecall?()
             default:     break
             }
         }
@@ -130,7 +141,7 @@ struct VLCPlayerScreen: View {
         }
         .onDisappear {
             // The options sheet covering us isn't leaving the player.
-            guard !showTracks else { return }
+            guard !showTracks, !isCovered else { return }
             hideWorkItem?.cancel()
             seekCommitWork?.cancel()
             model?.teardown()
@@ -155,6 +166,22 @@ struct VLCPlayerScreen: View {
             guard model.duration > 0 else { return item.isLive ? "Live" : "Playing" }
             return "\(timecode(model.position)) of \(timecode(model.duration))"
         }
+    }
+
+    /// What the remote does right now — channels while live, seeking in a film.
+    private var remoteHints: String {
+        var hints: [String] = []
+        if item.isLive, onZap != nil {
+            hints = ["‹ ›  change channel"]
+            if onChannels != nil { hints.append("▲  channel list") }
+            if onRecall != nil { hints.append("▼  last channel") }
+            if hasTracks { hints.append("Click  audio & subtitles") }
+        } else {
+            if (model?.duration ?? 0) > 0 { hints.append("‹ ›  skip") }
+            hints.append("▮▮  play/pause")
+            if hasTracks { hints.append("▲  options") }
+        }
+        return hints.joined(separator: "      ")
     }
 
     /// Accumulate a seek. Quick repeated presses grow the step (10s → 30s → 60s).
@@ -213,12 +240,10 @@ struct VLCPlayerScreen: View {
                         Text(timecode(model.duration)).font(.dsCaption).foregroundStyle(.white.opacity(0.5))
                     }
                 } else if item.isLive {
-                    Text("LIVE").font(.dsTag).foregroundStyle(Palette.accent)
+                    LiveBadge()
                 }
 
-                Text((hasTracks || !item.isLive)
-                     ? "‹ ›  scrub      ▮▮  play/pause      ▲  options      Menu  exit"
-                     : "‹ ›  scrub      ▮▮  play/pause      Menu  exit")
+                Text(remoteHints)
                     .font(.dsCaption).foregroundStyle(.white.opacity(0.45))
                     .padding(.top, Metrics.space1)
             }
@@ -293,7 +318,7 @@ private struct VLCTrackSheet: View {
 
     private var sleepSection: some View {
         VStack(alignment: .leading, spacing: Metrics.space2) {
-            Text("Sleep timer").font(.dsSectionHeader).foregroundStyle(Palette.textPrimary)
+            Text("Sleep Timer").font(.dsSectionHeader).foregroundStyle(Palette.textPrimary)
             ForEach([nil, 15, 30, 45, 60] as [Int?], id: \.self) { minutes in
                 Button {
                     model.setSleepTimer(minutes: minutes)

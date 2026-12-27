@@ -91,7 +91,7 @@ struct ProviderSetupView: View {
             }
 
             if isDismissable {
-                Button("Cancel") { dismiss() }.buttonStyle(.bordered)
+                Button("Cancel") { dismiss() }.buttonStyle(SecondaryButtonStyle())
             }
         }
     }

@@ -38,6 +38,10 @@ struct PlayerScreen: View {
     private var playing: PlaybackItem { current ?? item }
     @State private var currentLineup: ChannelLineup?
     @State private var showChannelPanel = false
+    /// The VLC engine's track / speed sheet.
+    @State private var showVLCOptions = false
+    /// One of our own sheets is over the picture — playback carries on.
+    private var isCovered: Bool { showChannelPanel || reminderPrompt != nil || showVLCOptions }
     @State private var banner: ChannelBanner.Info?
     /// "On now" for the Info panel's channel strip.
     @State private var infoNow: [CatalogID: String] = [:]
@@ -69,7 +73,11 @@ struct PlayerScreen: View {
                                 preferredSubtitle: preferredSubtitle,
                                 onProgress: onProgress,
                                 onFinished: { [finished = playing] in handleFinished(finished) },
-                                onZap: vlcZap)
+                                onZap: vlcZap,
+                                onChannels: canZap ? { showChannelPanel = true } : nil,
+                                onRecall: canZap ? { recallLastChannel() } : nil,
+                                isCovered: showChannelPanel || reminderPrompt != nil,
+                                showTracks: $showVLCOptions)
                     .id(playing.id)
             case .system:
                 systemBody
@@ -86,6 +94,47 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.35), value: upNext?.id)
         // Zapping works whichever engine the first channel opens in.
         .onAppear { if currentLineup == nil { currentLineup = lineup } }
+        // The channel list and reminders sit above both engines.
+        .fullScreenCover(isPresented: $showChannelPanel) {
+            if let lineup = currentLineup {
+                ChannelZapPanel(
+                    lineup: lineup,
+                    nowTexts: nowTexts,
+                    onPick: { channel in
+                        showChannelPanel = false
+                        switchTo(channel)
+                    },
+                    onClose: { showChannelPanel = false }
+                )
+            }
+        }
+        .background {
+            Color.clear.fullScreenCover(item: $reminderPrompt) { reminder in
+                ReminderPrompt(
+                    reminder: reminder,
+                    onWatch: { watchReminder(reminder) },
+                    onDismiss: {
+                        env.reminders.finish(reminder)
+                        reminderPrompt = nil
+                    }
+                )
+                .presentationBackground(.clear)
+            }
+        }
+        .task {
+            env.reminders.playerActive = true
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                if !isCovered,
+                   let due = env.reminders.due(at: Date()), due.channelID != playing.id.rawValue {
+                    reminderPrompt = due
+                } else if let due = env.reminders.due(at: Date()), due.channelID == playing.id.rawValue {
+                    // Already watching it.
+                    env.reminders.finish(due)
+                }
+            }
+        }
+        .onDisappear { if !isCovered { env.reminders.playerActive = false } }
         .task(id: upNext?.id) {
             guard let next = upNext else { return }
             while upNextSeconds > 0 {
@@ -142,6 +191,7 @@ struct PlayerScreen: View {
                             onRetry: canRetry(error) ? { model.retry() } : nil,
                             onEditProvider: nil
                         )
+                        .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: Metrics.space2) {
                             // Live: a dead channel shouldn't strand you — zap
                             // on from the error, the way the remote would.
@@ -149,16 +199,17 @@ struct PlayerScreen: View {
                                 Button { zap(offset: -1) } label: {
                                     Label("Previous Channel", systemImage: "chevron.down")
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(SecondaryButtonStyle())
                                 Button { zap(offset: 1) } label: {
                                     Label("Next Channel", systemImage: "chevron.up")
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(SecondaryButtonStyle())
                             }
-                            if canZap {
-                                Button("Close", action: { dismiss() }).buttonStyle(.bordered)
+                            // "Try Again" leads when there is one; else Close does.
+                            if canZap || canRetry(error) {
+                                Button("Close", action: { dismiss() }).buttonStyle(SecondaryButtonStyle())
                             } else {
-                                Button("Close", action: { dismiss() }).buttonStyle(.borderedProminent)
+                                Button("Close", action: { dismiss() }).buttonStyle(PrimaryButtonStyle())
                             }
                         }
                     }
@@ -176,8 +227,8 @@ struct PlayerScreen: View {
                             previous: { zap(offset: -1) },
                             recall: { recallLastChannel() }
                         ) : nil,
-                        onSleep: item.isLive ? nil : { model.setSleepTimer(minutes: $0) },
-                        allowsSpeeds: !item.isLive,
+                        onSleep: playing.isLive ? nil : { model.setSleepTimer(minutes: $0) },
+                        allowsSpeeds: !playing.isLive,
                         infoChannels: canZap ? currentLineup.map { lineup in
                             SystemPlayerView.InfoChannels(
                                 channels: lineup.channels,
@@ -201,24 +252,11 @@ struct PlayerScreen: View {
                     if let info = banner {
                         ChannelBanner(info: info)
                             .padding(Metrics.screenMargin)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             .transition(.opacity)
                             .allowsHitTesting(false)
                     }
                 }
-            }
-        }
-        .fullScreenCover(isPresented: $showChannelPanel) {
-            if let lineup = currentLineup {
-                ChannelZapPanel(
-                    lineup: lineup,
-                    nowTexts: nowTexts,
-                    onPick: { channel in
-                        showChannelPanel = false
-                        switchTo(channel)
-                    },
-                    onClose: { showChannelPanel = false }
-                )
             }
         }
         .animation(.easeInOut(duration: 0.25), value: banner?.id)
@@ -242,43 +280,13 @@ struct PlayerScreen: View {
                 m.play()
             }
         }
-        // The channel panel covering us isn't leaving the player.
-        .onDisappear {
-            if !showChannelPanel && reminderPrompt == nil {
-                model?.teardown()
-                env.reminders.playerActive = false
-            }
-        }
-        .background {
-            Color.clear.fullScreenCover(item: $reminderPrompt) { reminder in
-                ReminderPrompt(
-                    reminder: reminder,
-                    onWatch: { watchReminder(reminder) },
-                    onDismiss: {
-                        env.reminders.finish(reminder)
-                        reminderPrompt = nil
-                    }
-                )
-                .presentationBackground(.clear)
-            }
-        }
-        .task {
-            env.reminders.playerActive = true
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
-                if reminderPrompt == nil, !showChannelPanel,
-                   let due = env.reminders.due(at: Date()), due.channelID != playing.id.rawValue {
-                    reminderPrompt = due
-                } else if let due = env.reminders.due(at: Date()), due.channelID == playing.id.rawValue {
-                    // Already watching it.
-                    env.reminders.finish(due)
-                }
-            }
-        }
+        // Something covering us (the channel list, a reminder) isn't leaving.
+        .onDisappear { if !isCovered { model?.teardown() } }
         .task {
             // Fill the Info panel's channel strip with what's on.
             guard canZap, let nowTexts, let lineup = currentLineup ?? lineup else { return }
-            infoNow = await nowTexts(Array(lineup.channels.prefix(200)))
+            let start = max(0, (lineup.currentIndex ?? 0) - 60)
+            infoNow = await nowTexts(Array(lineup.channels.dropFirst(start).prefix(200)))
         }
         .task(id: banner?.id) {
             guard banner != nil else { return }
@@ -297,18 +305,33 @@ struct PlayerScreen: View {
         reminderPrompt = nil
         let id = CatalogID(rawValue: reminder.channelID)
         Task { @MainActor in
-            if let channel = currentLineup?.channels.first(where: { $0.id == id }) {
-                switchTo(channel)
-            } else if let next = await env.playback(forChannel: id) {
-                advance(to: next)
+            if let lineup = currentLineup, makePlayback != nil {
+                if let channel = lineup.channels.first(where: { $0.id == id }) {
+                    switchTo(channel)
+                    return
+                }
+                // Not in this line-up: add it, so channel up/down work from it.
+                if let channel = await env.repository.channel(id: id) {
+                    currentLineup = ChannelLineup(channels: [channel] + lineup.channels, currentID: lineup.currentID)
+                    switchTo(channel)
+                    return
+                }
             }
+            if let next = await env.playback(forChannel: id) { advance(to: next) }
         }
     }
 
+    /// Back to the channel before this one — on the first channel of a
+    /// session, the one watched before it.
     private func recallLastChannel() {
-        guard let id = lastChannelID,
-              let channel = currentLineup?.channels.first(where: { $0.id == id }) else { return }
-        switchTo(channel)
+        guard let lineup = currentLineup else { return }
+        let candidates = [lastChannelID].compactMap { $0 } + env.channelHistory.recent(limit: 10)
+        for id in candidates where id != lineup.currentID {
+            if let channel = lineup.channels.first(where: { $0.id == id }) {
+                switchTo(channel)
+                return
+            }
+        }
     }
 
     private func switchTo(_ channel: Channel) {
@@ -334,7 +357,8 @@ struct PlayerScreen: View {
             if let nowText { now = await nowText(channel) }
             banner = ChannelBanner.Info(channelName: channel.name,
                                         category: channel.category,
-                                        nowPlaying: now)
+                                        nowPlaying: now,
+                                        logoURL: channel.logoURL)
         }
     }
 

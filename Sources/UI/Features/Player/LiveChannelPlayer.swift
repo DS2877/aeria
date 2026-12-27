@@ -16,6 +16,9 @@ struct LiveChannelPlayerModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The library changed (a refresh, another provider): the next
+            // channel opened gets a fresh line-up.
+            .onChange(of: env.catalogRevision) { _, _ in lineup = [] }
             .onChange(of: channelID) { _, id in
                 guard let id else { return }
                 Task { @MainActor in

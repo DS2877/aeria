@@ -50,14 +50,14 @@ struct ModeLoadingView: View {
     }
 
     private var title: String {
-        progress.mode == .tv ? "Getting your channels ready" : "Getting your films and series ready"
+        progress.mode == .tv ? "Getting your channels ready" : "Getting your movies and series ready"
     }
 
     private var subtitle: String {
         if let other = progress.waitingOn {
             return other == .vod
-                ? "Finishing your films first — your channels are next."
-                : "Finishing your channels first — films and series are next."
+                ? "Finishing your movies first — your channels are next."
+                : "Finishing your channels first — movies and series are next."
         }
         let left = progress.steps.count - progress.current
         return left <= 1 ? "Almost there." : "\(left) steps left. Everything you need is fetched first."

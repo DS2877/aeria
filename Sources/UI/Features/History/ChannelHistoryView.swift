@@ -10,7 +10,7 @@ struct ChannelHistoryView: View {
     @State private var watching: CatalogID?
     @State private var confirmClear = false
 
-    private let columns = Array(repeating: GridItem(.fixed(Metrics.wideCardWidth), spacing: Metrics.cardSpacing),
+    private let columns = Array(repeating: GridItem(.fixed(Metrics.wideCardWidth), spacing: Metrics.cardSpacing, alignment: .top),
                                 count: 4)
 
     var body: some View {
@@ -22,16 +22,14 @@ struct ChannelHistoryView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Metrics.space3) {
-                            HStack {
-                                Text("Recently Watched").font(.dsTitle).accessibilityAddTraits(.isHeader)
-                                Spacer()
+                            ScreenHeader(title: "History") {
                                 Button { confirmClear = true } label: {
-                                    Label("Clear", systemImage: "trash")
+                                    Label("Clear All", systemImage: "trash")
                                 }
                                 .buttonStyle(SecondaryButtonStyle())
                             }
                             .padding(.horizontal, Metrics.screenMargin)
-                            .padding(.top, Metrics.space4)
+                            .padding(.bottom, Metrics.space3)
                             .focusSection()
 
                             LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.gridSpacing) {

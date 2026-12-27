@@ -98,7 +98,7 @@ struct GuideView: View {
     @State private var previewRow: GuideChannelRow?
     @State private var previewItem: PlaybackItem?
     /// Full-screen playback (a second click on the previewed channel).
-    @State private var fullScreen: PlaybackItem?
+    @State private var fullScreen: CatalogID?
     /// Re-open the preview on this channel when full screen closes.
     @State private var resumePreviewAfterFullScreen: GuideChannelRow?
 
@@ -146,19 +146,15 @@ struct GuideView: View {
                 await model?.tick()
             }
         }
-        .fullScreenCover(item: $fullScreen, onDismiss: {
-            if let row = resumePreviewAfterFullScreen {
-                resumePreviewAfterFullScreen = nil
-                startPreview(row)
-            }
-        }) { item in
-            PlayerScreen(
-                item: item,
-                preferredAudio: env.preferences.preferences.preferredAudioLanguages,
-                preferredSubtitle: env.preferences.preferences.preferredSubtitleLanguage
-            ) { id, kind, position, duration in
-                env.recordProgress(id: id, kind: kind, position: position, duration: duration)
-            }
+        // Full screen is the shared live player: channel up/down, the channel
+        // list and Last Channel work from here too.
+        .liveChannelPlayer($fullScreen)
+        .onChange(of: fullScreen) { old, new in
+            guard old != nil, new == nil, let row = resumePreviewAfterFullScreen else { return }
+            resumePreviewAfterFullScreen = nil
+            // Zapped on while full screen? Preview the channel you ended on.
+            let last = env.channelHistory.recent(limit: 1).first
+            startPreview(model?.rows.first { $0.id == last } ?? row)
         }
     }
 
@@ -195,7 +191,7 @@ struct GuideView: View {
         resumePreviewAfterFullScreen = row
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
-            fullScreen = await env.playback(forChannel: row.id)
+            fullScreen = row.id
         }
     }
 
@@ -276,9 +272,9 @@ struct GuideView: View {
     private func infoPane(_ model: GuideViewModel) -> some View {
         HStack(alignment: .top, spacing: Metrics.space5) {
             VStack(alignment: .leading, spacing: Metrics.space1) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("TV Guide").font(.dsSectionHeader).accessibilityAddTraits(.isHeader)
-                    Text(model.now.formatted(date: .abbreviated, time: .shortened))
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space2) {
+                    Text("Guide").font(.dsTitle).accessibilityAddTraits(.isHeader)
+                    Text(model.now.formatted(.dateTime.weekday(.wide).hour().minute()))
                         .font(.dsCaption).foregroundStyle(Palette.textTertiary)
                 }
                 if let pane = paneEvent(model) {
@@ -290,7 +286,7 @@ struct GuideView: View {
                         .tracking(Metrics.eyebrowTracking)
                         .padding(.top, Metrics.space2)
                     Text(event.title)
-                        .font(.dsTitle)
+                        .font(.system(size: 32, weight: .semibold))
                         .lineLimit(2)
                     HStack(spacing: Metrics.space1) {
                         Text("\(event.start.formatted(date: .omitted, time: .shortened))–\(event.stop.formatted(date: .omitted, time: .shortened))")
@@ -302,7 +298,7 @@ struct GuideView: View {
                         Text(about)
                             .font(.dsCaption)
                             .foregroundStyle(Palette.textSecondary)
-                            .lineLimit(3)
+                            .lineLimit(2)
                     }
                 } else {
                     Text("Select a programme to preview the channel here. Select it again to watch full screen.")
@@ -446,7 +442,7 @@ private struct ProgrammeCell: View {
             }
         }
         .padding(Metrics.space2)
-        .frame(width: 248, height: 118, alignment: .leading)
+        .frame(width: 264, height: 132, alignment: .leading)
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous)

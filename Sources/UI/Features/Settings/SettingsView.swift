@@ -13,9 +13,7 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space5) {
-                    Text("Settings").font(.dsTitle)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.top, Metrics.space4)
+                    ScreenHeader("Settings")
 
                     providersSection.modifier(SettingsCard())
                     startUpSection.modifier(SettingsCard())
@@ -26,9 +24,8 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, Metrics.screenMargin)
                 .padding(.bottom, Metrics.space7)
-                .frame(maxWidth: 1200, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity)
             .appThemeBackground()
             .menuReturnsToSidebar()
         }
@@ -71,14 +68,14 @@ struct SettingsView: View {
                 }
             }
             .focusSection()
-            Text("Press Menu on Home to switch at any time.")
+            Text("You can switch any time from the bottom of the menu.")
                 .font(.dsCaption).foregroundStyle(Palette.textTertiary)
         }
     }
 
     private var artworkSection: some View {
         VStack(alignment: .leading, spacing: Metrics.space2) {
-            SectionHeader("Artwork & metadata", subtitle: "Real posters, backdrops and synopses from The Movie Database")
+            SectionHeader("Artwork & Metadata", subtitle: "Real posters, backdrops and synopses from The Movie Database")
             Button { showTMDBKey = true } label: {
                 HStack {
                     Label(env.hasTMDBKey ? "Using your own TMDB key" : "The Movie Database — on",
@@ -145,13 +142,13 @@ struct SettingsView: View {
                         Text("Active").font(.dsTag).foregroundStyle(Palette.accent)
                     } else {
                         Button("Use") { Task { await env.activate(config) } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(SecondaryButtonStyle())
                     }
                     if config.kind != .mock {
                         Button(role: .destructive) {
                             confirmRemove = config
                         } label: { Image(systemName: "trash") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(SecondaryButtonStyle())
                             .accessibilityLabel("Remove \(config.displayName)")
                     }
                 }
@@ -163,9 +160,9 @@ struct SettingsView: View {
                 Button {
                     showAddProvider = true
                 } label: {
-                    Label("Add a provider", systemImage: "plus")
+                    Label("Add a Provider", systemImage: "plus")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SecondaryButtonStyle())
                 // Clicking Settings in the sidebar lands here, like every
                 // other section's first item.
                 .sectionEntryTarget()
@@ -174,10 +171,10 @@ struct SettingsView: View {
                 Button {
                     Task { await env.refreshLibrary() }
                 } label: {
-                    Label(env.isRefreshing ? "Refreshing…" : "Refresh library",
+                    Label(env.isRefreshing ? "Refreshing…" : "Refresh Library",
                           systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SecondaryButtonStyle())
                 .disabled(env.isRefreshing || env.activeProvider == nil)
             }
             .padding(.top, Metrics.space1)

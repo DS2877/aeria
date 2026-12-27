@@ -63,7 +63,7 @@ struct PINPadView: View {
             }
 
             Button("Cancel", action: onCancel)
-                .buttonStyle(.bordered)
+                .buttonStyle(SecondaryButtonStyle())
                 .padding(.top, Metrics.space2)
         }
         .padding(Metrics.space6)

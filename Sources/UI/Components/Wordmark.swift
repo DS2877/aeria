@@ -1,19 +1,17 @@
 import SwiftUI
 
-/// The Aeria+ wordmark — "Aeria+" in a heavy weight with a polished chrome
-/// vertical gradient. Matches the app icon; used in the sidebar header and
+/// The Aeria+ wordmark — "Aeria+" in a heavy weight with a soft silver
+/// vertical gradient (a hard chrome band read as a cut through the letters at
+/// menu size). Used in the sidebar header and
 /// anywhere the brand name is shown as a mark (not as body copy).
 struct Wordmark: View {
     var size: CGFloat = 30
 
     static let chrome = LinearGradient(
         stops: [
-            .init(color: Color(white: 0.98), location: 0.00),
-            .init(color: Color(white: 0.68), location: 0.38),
-            .init(color: Color(white: 0.46), location: 0.50),
-            .init(color: Color(white: 0.95), location: 0.57),
-            .init(color: Color(white: 0.78), location: 0.80),
-            .init(color: Color(white: 0.62), location: 1.00),
+            .init(color: Color(white: 1.00), location: 0.15),
+            .init(color: Color(white: 0.86), location: 0.55),
+            .init(color: Color(white: 0.66), location: 0.90),
         ],
         startPoint: .top, endPoint: .bottom)
 

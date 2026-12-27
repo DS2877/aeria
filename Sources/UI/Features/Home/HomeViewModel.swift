@@ -743,7 +743,7 @@ public final class HomeViewModel {
 
     nonisolated static func card(for movie: Movie) -> HomeCard {
         HomeCard(id: movie.id, kind: .movie, title: movie.title,
-                 subtitle: metadataSubtitle(for: movie), artworkURL: movie.posterURL, year: movie.year,
+                 subtitle: metadataSubtitle(for: movie, quality: false), artworkURL: movie.posterURL, year: movie.year,
                  isNew: CatalogFreshness.isNew(movie.addedAt))
     }
 
@@ -842,14 +842,15 @@ public final class HomeViewModel {
         return parts.joined(separator: " · ")
     }
 
-    nonisolated static func metadataSubtitle(for movie: Movie) -> String {
+    /// `quality: false` under a poster, where the line would otherwise truncate.
+    nonisolated static func metadataSubtitle(for movie: Movie, quality: Bool = true) -> String {
         var parts: [String] = []
         if let year = movie.year { parts.append(String(year)) }
         if let genre = movie.genres.first { parts.append(genre.displayName) }
         if let d = movie.durationMinutes, d > 0 {
             parts.append(d >= 60 ? "\(d / 60)h \(d % 60)m" : "\(d)m")
         }
-        if movie.quality > .unknown { parts.append(movie.quality.shortLabel) }
+        if quality, movie.quality > .unknown { parts.append(movie.quality.shortLabel) }
         return parts.joined(separator: " · ")
     }
 }

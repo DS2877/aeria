@@ -38,7 +38,7 @@ struct HistoryView: View {
                     EmptyStateView(
                         icon: "clock.arrow.circlepath",
                         title: "Nothing watched yet",
-                        message: "Films and episodes you play show up here, so you can pick them back up on any screen."
+                        message: "Movies and episodes you play show up here, so you can pick them back up on any screen."
                     )
                 } else {
                     ScrollView {
@@ -102,9 +102,7 @@ struct HistoryView: View {
     }
 
     private var header: some View {
-        HStack {
-            Text("History").font(.dsTitle).accessibilityAddTraits(.isHeader)
-            Spacer()
+        ScreenHeader(title: "History") {
             // Quiet until it's used — the alert carries the warning.
             Button { confirmClear = true } label: {
                 Label("Clear All", systemImage: "trash")
@@ -112,7 +110,7 @@ struct HistoryView: View {
             .buttonStyle(SecondaryButtonStyle())
         }
         .padding(.horizontal, Metrics.screenMargin)
-        .padding(.top, Metrics.space4)
+        .focusSection()
         .alert("Clear watch history?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive) {
                 env.watchProgress.clearAll()
@@ -223,7 +221,7 @@ private struct HistoryRowView: View {
                         .lineLimit(1)
                     Text(row.subtitle)
                         .font(.dsCaption)
-                        .foregroundStyle(Palette.textTertiary)
+                        .foregroundStyle(Palette.textSecondary)
                         .lineLimit(1)
                     if row.finished {
                         Label("Watched", systemImage: "checkmark.circle.fill")

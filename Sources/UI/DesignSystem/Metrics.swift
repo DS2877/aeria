@@ -25,12 +25,19 @@ public enum Metrics {
     public static let cardCornerRadius: CGFloat = 10
 
     // Poster cards (2:3)
-    public static let posterWidth: CGFloat = 258
+    /// Five across fill the content column edge to edge.
+    public static let posterWidth: CGFloat = 270
     public static var posterHeight: CGFloat { posterWidth * 3 / 2 }
 
     // Channel / 16:9 cards
-    public static let wideCardWidth: CGFloat = 300
+    /// Four across fill the content column edge to edge.
+    public static let wideCardWidth: CGFloat = 344
     public static var wideCardHeight: CGFloat { wideCardWidth * 9 / 16 }
+
+    /// How far the system `.card` lift pushes a card's lower edge down. A
+    /// caption under the card moves by the same amount, so it's never covered.
+    public static let posterLift: CGFloat = 22
+    public static let wideLift: CGFloat = 14
 
     public static let focusScale: CGFloat = 1.10
     public static let focusAnimation: Animation = .spring(response: 0.34, dampingFraction: 0.74)
@@ -47,6 +54,6 @@ public extension Font {
     static let dsSectionHeader = Font.system(size: 27, weight: .semibold)
     static let dsCardTitle = Font.system(size: 23, weight: .medium)
     static let dsBody = Font.system(size: 24, weight: .regular)
-    static let dsCaption = Font.system(size: 19, weight: .regular)
-    static let dsTag = Font.system(size: 16, weight: .semibold)
+    static let dsCaption = Font.system(size: 21, weight: .regular)
+    static let dsTag = Font.system(size: 18, weight: .semibold)
 }

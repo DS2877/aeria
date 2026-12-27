@@ -174,17 +174,16 @@ struct SearchView: View {
     @ViewBuilder
     private func idleState(_ model: SearchViewModel) -> some View {
         if !model.recentQueries.isEmpty {
-            chipRow(title: "Recent searches", items: model.recentQueries, icon: "clock.arrow.circlepath",
+            chipRow(title: "Recent Searches", items: model.recentQueries, icon: "clock.arrow.circlepath",
                     trailing: AnyView(
                         Button("Clear") { model.clearRecents() }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(SecondaryButtonStyle())
                     )) { text in
                 Task { await model.runRecent(text, vocabulary: env.vocabulary) }
             }
         }
         if !model.trending.isEmpty {
-            Shelf(title: "Popular in your library", items: model.trending) { result in
+            Shelf(title: "Popular in Your Library", items: model.trending) { result in
                 switch result.item {
                 case .movie(let m):   movieCard(m, model)
                 case .series(let s):  seriesCard(s, model)
@@ -192,7 +191,7 @@ struct SearchView: View {
                 }
             }
         }
-        chipRow(title: "Try searching for", items: examples, icon: "sparkle", trailing: nil) { example in
+        chipRow(title: "Try Searching For", items: examples, icon: "sparkle", trailing: nil) { example in
             model.query = example
             Task { await model.search(vocabulary: env.vocabulary) }
         }
@@ -211,9 +210,9 @@ struct SearchView: View {
                 HStack(spacing: Metrics.space2) {
                     ForEach(items, id: \.self) { item in
                         Button { action(item) } label: {
-                            Label(item, systemImage: icon).font(.dsBody)
+                            Label(item, systemImage: icon)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SecondaryButtonStyle())
                     }
                 }
                 .padding(.horizontal, Metrics.screenMargin)
@@ -285,7 +284,7 @@ private struct ProgrammeCard: View {
                 }
             }
             .padding(Metrics.space2)
-            .frame(width: 300, height: 170, alignment: .leading)
+            .frame(width: Metrics.wideCardWidth, height: Metrics.wideCardHeight, alignment: .leading)
         }
         .buttonStyle(.card)
         .accessibilityLabel("\(hit.event.title), \(hit.channel.name), \(timeLabel(now: now))\(live ? ", on now" : "")")

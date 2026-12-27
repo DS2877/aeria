@@ -12,7 +12,7 @@ struct GenreGridView: View {
     @State private var canLoadMore = true
     @State private var isLoading = false
 
-    private let columns = Array(repeating: GridItem(.fixed(Metrics.posterWidth), spacing: Metrics.cardSpacing),
+    private let columns = Array(repeating: GridItem(.fixed(Metrics.posterWidth), spacing: Metrics.cardSpacing, alignment: .top),
                                 count: 5)
     private let pageSize = 60
 
@@ -23,10 +23,8 @@ struct GenreGridView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space3) {
-                Text(genre.displayName)
-                    .font(.dsTitle)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, Metrics.space4)
+                ScreenHeader(genre.displayName)
+                    .padding(.bottom, Metrics.space2)
 
                 if cards.isEmpty, isLoading {
                     LibraryLoadingPlaceholder().frame(minHeight: 400)
@@ -37,8 +35,9 @@ struct GenreGridView: View {
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.gridSpacing) {
                         ForEach(cards) { card in
-                            NavigationLink(value: card.route) { poster(card) }
-                                .buttonStyle(.card)
+                            PosterLink(route: card.route, title: card.title, subtitle: card.subtitle,
+                                       ref: card.artworkRef, artworkURL: card.posterURL,
+                                       progress: card.progress)
                                 .task { await loadMoreIfNeeded(card) }
                         }
                     }
@@ -51,37 +50,6 @@ struct GenreGridView: View {
         // Reloads on first appearance and whenever the catalog changes underneath
         // it (a background refresh finishing, a provider switch).
         .task(id: env.vodRevision) { await reload() }
-    }
-
-    private func poster(_ card: BrowseCard) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.space1 + 2) {
-            EnrichedArtwork(ref: card.artworkRef, providerURL: card.posterURL,
-                            aspect: 2.0 / 3.0, style: .poster)
-                .frame(width: Metrics.posterWidth, height: Metrics.posterHeight)
-                .clipShape(RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous))
-                .overlay(alignment: .bottom) {
-                    if let progress = card.progress, progress > 0 {
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Rectangle().fill(.white.opacity(0.2))
-                                Rectangle().fill(Palette.accent)
-                                    .frame(width: geo.size.width * Swift.min(1, progress))
-                            }
-                        }
-                        .frame(height: 4)
-                        .padding(.horizontal, 12).padding(.bottom, 12)
-                    }
-                }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(card.title).font(.dsCardTitle).foregroundStyle(Palette.textPrimary).lineLimit(1)
-                if let subtitle = card.subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(.dsCaption).foregroundStyle(Palette.textSecondary).lineLimit(1)
-                }
-            }
-        }
-        .frame(width: Metrics.posterWidth, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(card.subtitle.map { "\(card.title), \($0)" } ?? card.title)
     }
 
     private func reload() async {

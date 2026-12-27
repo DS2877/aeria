@@ -39,6 +39,10 @@ struct HeroBanner: View {
     /// How far the first shelf below rides up over the hero's fade.
     static let shelfOverlap: CGFloat = 170
     private var height: CGFloat { Self.height }
+    /// Past the overscan margins (60 pt top, 80 pt trailing), with some to
+    /// spare for when the content steps aside for the open menu.
+    private static let bleedTop: CGFloat = 110
+    private static let bleedTrailing: CGFloat = 130
 
     private var current: HomeCard? {
         guard !heroes.isEmpty else { return nil }
@@ -51,13 +55,12 @@ struct HeroBanner: View {
 
     var body: some View {
         if let hero = current {
-            ZStack(alignment: .bottomLeading) {
-                backdrop(for: hero)
-                overlayContent(for: hero)
-            }
-            .frame(height: height)
-            .frame(maxWidth: .infinity)
-            .clipped()
+            overlayContent(for: hero)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: height, alignment: .bottom)
+            // Behind the text, past the safe area: to the top and trailing
+            // edges of the screen, like a full-bleed title page.
+            .background(alignment: .top) { backdrop(for: hero) }
             .task(id: hero.id) { await resolveOverview(for: hero) }
             .task(id: hero.id) { await startDrift() }
             .task { await claimLaunchFocus(for: hero) }
@@ -93,7 +96,7 @@ struct HeroBanner: View {
                             style: .backdrop, size: .backdrop)
             }
         }
-        .frame(height: height)
+        .frame(height: height + Self.bleedTop)
         .frame(maxWidth: .infinity)
         .scaleEffect(drift ? 1.07 : 1.0, anchor: .center)
         .clipped()
@@ -114,10 +117,18 @@ struct HeroBanner: View {
         )
         .overlay(
             LinearGradient(
-                colors: [Palette.canvas.opacity(0.8), Palette.canvas.opacity(0.2), .clear],
+                stops: [
+                    // Solid at the very edge, so the picture melts into the menu.
+                    .init(color: Palette.canvas, location: 0),
+                    .init(color: Palette.canvas.opacity(0.72), location: 0.2),
+                    .init(color: Palette.canvas.opacity(0.2), location: 0.55),
+                    .init(color: .clear, location: 0.85),
+                ],
                 startPoint: .leading, endPoint: .trailing
             )
         )
+        .padding(.top, -Self.bleedTop)
+        .padding(.trailing, -Self.bleedTrailing)
     }
 
     private func overlayContent(for hero: HomeCard) -> some View {
@@ -175,13 +186,13 @@ struct HeroBanner: View {
                     .accessibilityLabel("More Info, \(hero.title)")
                 }
 
-                if heroes.count > 1 { pageDots }
+                if heroes.count > 1 { pageDots.padding(.leading, Metrics.space2) }
             }
             .padding(.top, Metrics.space3)
         }
         .padding(.horizontal, Metrics.screenMargin)
         // Clear the shelf that rides up over the bottom of the banner.
-        .padding(.bottom, Self.shelfOverlap + Metrics.space4)
+        .padding(.bottom, Self.shelfOverlap + Metrics.space5 + Metrics.space1)
     }
 
     private var pageDots: some View {

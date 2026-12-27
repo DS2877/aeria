@@ -8,10 +8,10 @@ struct FavoritesView: View {
     @State private var path: [AppRoute] = []
     /// A favourite channel was clicked — it plays straight away.
     @State private var watching: CatalogID?
-    private let channelColumns = Array(repeating: GridItem(.fixed(Metrics.wideCardWidth),
-                                                           spacing: Metrics.cardSpacing), count: 4)
+    private let channelColumns = Array(repeating: GridItem(.fixed(Metrics.wideCardWidth), spacing: Metrics.cardSpacing,
+                                                           alignment: .top), count: 4)
 
-    private let columns = Array(repeating: GridItem(.fixed(Metrics.posterWidth), spacing: Metrics.cardSpacing),
+    private let columns = Array(repeating: GridItem(.fixed(Metrics.posterWidth), spacing: Metrics.cardSpacing, alignment: .top),
                                 count: 5)
 
     struct FavItem: Identifiable {
@@ -21,6 +21,10 @@ struct FavoritesView: View {
         let art: URL?
         let route: AppRoute
         var ref: ArtworkRef?
+        // Channels: what's on, like every other channel card.
+        var now: EPGEvent?
+        var quality: VideoQuality = .unknown
+        var number: Int?
     }
     struct FavSection: Identifiable {
         let id: String
@@ -37,27 +41,31 @@ struct FavoritesView: View {
                         icon: "heart",
                         title: "No favorites yet",
                         message: mode == .tv
-                            ? "Long-press any channel and choose Add to Favorites — it'll show up here."
+                            ? "Press and hold any channel and choose Add to Favorites — it'll show up here."
                             : "Press the heart on any movie or series and it'll show up here."
                     )
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Metrics.shelfSpacing) {
-                            Text("Favorites").font(.dsTitle)
-                                .accessibilityAddTraits(.isHeader)
+                            ScreenHeader("Favorites")
                                 .padding(.horizontal, Metrics.screenMargin)
-                                .padding(.top, Metrics.space4)
 
                             ForEach(sections) { section in
                                 VStack(alignment: .leading, spacing: Metrics.space2) {
-                                    SectionHeader(section.id).padding(.horizontal, Metrics.screenMargin)
+                                    // TV has one kind of favourite; a heading would repeat the title.
+                                    if mode == .vod {
+                                        SectionHeader(section.id).padding(.horizontal, Metrics.screenMargin)
+                                    }
                                     if section.items.first.map({ Self.isChannel($0.route) }) == true {
                                         // Channels: wide logo cards that play on click.
                                         LazyVGrid(columns: channelColumns, alignment: .leading,
                                                   spacing: Metrics.gridSpacing) {
                                             ForEach(section.items) { item in
                                                 ChannelCard(name: item.title, logoURL: item.art,
-                                                            nowTitle: item.subtitle) { watching = item.id }
+                                                            nowTitle: item.now?.title,
+                                                            quality: item.quality,
+                                                            nowProgress: item.now.map { $0.progress(at: .now) },
+                                                            channelNumber: item.number) { watching = item.id }
                                                     .sectionEntryFocus(Self.isFirst(item, in: section, of: sections))
                                                     .contextMenu {
                                                         ChannelContextMenu(channelID: item.id) {
@@ -94,7 +102,7 @@ struct FavoritesView: View {
         // unheart something (including on a detail screen) and stays put —
         // scroll and focus intact — when you simply come back from one.
         // Also when the library lands (a first visit mid-import found nothing).
-        .task(id: "\(env.favorites.revision)-\(env.catalogRevision)") { await reload() }
+        .task(id: "\(env.favorites.revision)-\(env.catalogRevision)-\(mode == .tv ? env.clockRevision : 0)") { await reload() }
     }
 
     /// The very first card on the screen — where a sidebar click lands.
@@ -133,8 +141,15 @@ struct FavoritesView: View {
                     art: s.posterURL, route: .series(s.id),
                     ref: ArtworkRef(id: s.id, title: s.title, year: s.year, isSeries: true))
         }
+        let t = Date()
+        let epg = channelHits.isEmpty ? [:] : await repo.epgIndex(
+            forEPGIDs: channelHits.compactMap(\.epgID),
+            in: DateInterval(start: t.addingTimeInterval(-4 * 3600), end: t)
+        )
         let channels = byRecency(channelHits, id: \.id).map { c in
-            FavItem(id: c.id, title: c.name, subtitle: c.category, art: c.logoURL, route: .channel(c.id))
+            FavItem(id: c.id, title: c.name, subtitle: c.category, art: c.logoURL, route: .channel(c.id),
+                    now: c.epgID.flatMap { epg.nowPlaying(forChannel: $0, at: t) },
+                    quality: c.quality, number: c.sortIndex)
         }
 
         sections = [

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Live channel screen: what's on now, what's next, a "Later today" schedule,
+/// Live channel screen: what's on now, what's next, a "Later Today" schedule,
 /// and the controls to start watching or favourite the channel.
 struct ChannelDetailView: View {
     let channelID: CatalogID
@@ -8,8 +8,8 @@ struct ChannelDetailView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var channel: Channel?
     @State private var schedule: [EPGEvent] = []
-    @State private var playback: PlaybackItem?
-    @State private var lineup: [Channel] = []
+    /// Set to start watching — the same live player as everywhere else.
+    @State private var watching: CatalogID?
     @State private var now = Date()
 
     var body: some View {
@@ -46,37 +46,7 @@ struct ChannelDetailView: View {
         .onChange(of: env.catalogRevision) { _, _ in
             Task { if channel == nil { await load() } else { await loadSchedule() } }
         }
-        .fullScreenCover(item: $playback) { item in
-            PlayerScreen(
-                item: item,
-                lineup: ChannelLineup(channels: lineup, currentID: item.id),
-                makePlayback: { channel in await env.playback(forChannel: channel.id) },
-                nowText: { channel in
-                    guard let epgID = channel.epgID else { return nil }
-                    return await env.repository.nowPlaying(forEPGID: epgID, at: .now)?.title
-                },
-                nowTexts: { channels in
-                    // One windowed query for the whole page of the zap list.
-                    let now = Date()
-                    let window = DateInterval(start: now.addingTimeInterval(-4 * 3600),
-                                              end: now.addingTimeInterval(4 * 3600))
-                    let epg = await env.repository.epgIndex(
-                        forEPGIDs: channels.compactMap(\.epgID), in: window
-                    )
-                    var out: [CatalogID: String] = [:]
-                    for channel in channels {
-                        guard let epgID = channel.epgID,
-                              let event = epg.nowPlaying(forChannel: epgID, at: now) else { continue }
-                        out[channel.id] = event.title
-                    }
-                    return out
-                },
-                preferredAudio: env.preferences.preferences.preferredAudioLanguages,
-                preferredSubtitle: env.preferences.preferences.preferredSubtitleLanguage
-            ) { id, kind, position, duration in
-                env.recordProgress(id: id, kind: kind, position: position, duration: duration)
-            }
-        }
+        .liveChannelPlayer($watching)
     }
 
     // MARK: - Data
@@ -84,14 +54,6 @@ struct ChannelDetailView: View {
     private func load() async {
         channel = await env.repository.channel(id: channelID)
         await loadSchedule()
-        if lineup.isEmpty {
-            // "For you" order — enough for zapping through nearby channels.
-            lineup = await env.repository.channels(in: nil, sort: .number, page: 0, pageSize: 3000)
-        }
-        // A channel further down a big line-up still zaps from where it is.
-        if let channel, !lineup.contains(where: { $0.id == channel.id }) {
-            lineup.insert(channel, at: 0)
-        }
     }
 
     private func loadSchedule() async {
@@ -132,7 +94,7 @@ struct ChannelDetailView: View {
     private func controls(_ channel: Channel) -> some View {
         HStack(spacing: Metrics.space2) {
             Button {
-                Task { playback = await env.playback(forChannel: channel.id) }
+                watching = channel.id
             } label: {
                 Label("Watch Live", systemImage: "play.fill")
             }
@@ -152,7 +114,7 @@ struct ChannelDetailView: View {
     @ViewBuilder
     private func onNow(_ event: EPGEvent) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("On now").font(.dsCaption).foregroundStyle(Palette.textTertiary)
+            Text("On Now").font(.dsCaption).foregroundStyle(Palette.textTertiary)
             Text(event.title).font(.dsCardTitle).foregroundStyle(Palette.textPrimary)
             if let desc = event.description, !desc.isEmpty {
                 Text(desc).font(.dsCaption).foregroundStyle(Palette.textSecondary).lineLimit(3)
@@ -170,7 +132,7 @@ struct ChannelDetailView: View {
         if !items.isEmpty, let channel {
             VStack(alignment: .leading, spacing: Metrics.space2) {
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.space2) {
-                    Text("Later today").font(.dsSectionHeader).foregroundStyle(Palette.textPrimary)
+                    Text("Later Today").font(.dsSectionHeader).foregroundStyle(Palette.textPrimary)
                     Text("Select a programme to be reminded when it starts")
                         .font(.dsCaption).foregroundStyle(Palette.textTertiary)
                 }

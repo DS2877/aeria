@@ -8,6 +8,8 @@ struct ResumeCard: View {
     let card: HomeCard
     let action: () -> Void
 
+    @FocusState private var isFocused: Bool
+
     static let width: CGFloat = 448
     static var height: CGFloat { width * 9 / 16 }
 
@@ -54,12 +56,14 @@ struct ResumeCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous))
             }
             .buttonStyle(.card)
+            .focused($isFocused)
 
             Text(card.title)
                 .font(.dsCardTitle)
                 .foregroundStyle(Palette.textPrimary)
                 .lineLimit(1)
                 .padding(.horizontal, 2)
+                .movesWithCardLift(isFocused, by: Metrics.wideLift)
         }
         .frame(width: Self.width, alignment: .leading)
         .accessibilityElement(children: .ignore)

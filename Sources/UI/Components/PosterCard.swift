@@ -34,6 +34,7 @@ public struct PosterCard: View {
     }
 
     @State private var showsRealImage = false
+    @FocusState private var isFocused: Bool
     @State private var rating: Double?
 
     private var clampedProgress: Double { Swift.min(1, Swift.max(0, progress ?? 0)) }
@@ -60,7 +61,7 @@ public struct PosterCard: View {
                         .overlay(alignment: .bottomLeading) {
                             if let rating, (progress ?? 0) == 0 {
                                 HStack(spacing: 3) {
-                                    Image(systemName: "star.fill").font(.system(size: 11))
+                                    Image(systemName: "star.fill").font(.system(size: 13))
                                         .foregroundStyle(Palette.accent)
                                     Text(String(format: "%.1f", rating))
                                         .font(.dsTag)
@@ -109,6 +110,7 @@ public struct PosterCard: View {
                 }
             }
             .buttonStyle(.card)
+            .focused($isFocused)
             .sectionEntryTarget()
 
             VStack(alignment: .leading, spacing: 3) {
@@ -129,6 +131,7 @@ public struct PosterCard: View {
             }
             .padding(.horizontal, 2)
             .frame(minHeight: 30, alignment: .top)
+            .movesWithCardLift(isFocused, by: Metrics.posterLift)
         }
         .frame(width: Metrics.posterWidth, alignment: .leading)
         .onAppear { if artworkURL != nil { showsRealImage = true } }
@@ -146,5 +149,66 @@ public struct PosterCard: View {
         } else {
             ArtworkView(url: artworkURL, title: title, aspect: 2.0 / 3.0)
         }
+    }
+}
+
+/// The same poster and caption as a navigation link — for screens that push
+/// onto the stack they're already in (More Like This, a genre's grid).
+struct PosterLink: View {
+    let route: AppRoute
+    let title: String
+    let subtitle: String?
+    let ref: ArtworkRef
+    let artworkURL: URL?
+    var progress: Double?
+
+    @State private var showsRealImage = false
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.space1 + 2) {
+            NavigationLink(value: route) {
+                EnrichedArtwork(ref: ref, providerURL: artworkURL, aspect: 2.0 / 3.0, style: .poster,
+                                onResolvedImage: { showsRealImage = true })
+                    .frame(width: Metrics.posterWidth, height: Metrics.posterHeight)
+                    .overlay(alignment: .bottom) {
+                        if let progress, progress > 0 {
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.white.opacity(0.28))
+                                Capsule().fill(Palette.accent)
+                                    .frame(width: max(4, (Metrics.posterWidth - 24) * min(1, progress)))
+                            }
+                            .frame(height: 4)
+                            .padding(12)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: Metrics.cardCornerRadius, style: .continuous))
+            }
+            .buttonStyle(.card)
+            .focused($isFocused)
+            .accessibilityLabel(subtitle.map { "\(title), \($0)" } ?? title)
+
+            VStack(alignment: .leading, spacing: 3) {
+                // The generated poster already carries the title.
+                if showsRealImage {
+                    Text(title)
+                        .font(.dsCardTitle)
+                        .foregroundStyle(Palette.textPrimary)
+                        .lineLimit(1)
+                }
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.dsCaption)
+                        .foregroundStyle(Palette.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 2)
+            .frame(minHeight: 30, alignment: .top)
+            .movesWithCardLift(isFocused, by: Metrics.posterLift)
+            .accessibilityHidden(true)
+        }
+        .frame(width: Metrics.posterWidth, alignment: .leading)
+        .onAppear { if artworkURL != nil { showsRealImage = true } }
     }
 }
