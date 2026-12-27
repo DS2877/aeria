@@ -285,7 +285,7 @@ struct LibraryLoadingView: View {
 
             if showStartButton, isReady || canEscape {
                 VStack(alignment: .leading, spacing: Metrics.space1) {
-                    Button(isReady ? "Start Watching" : "Enter the app", action: onStart)
+                    Button(isReady ? "Start Watching" : "Enter the App", action: onStart)
                         .buttonStyle(PrimaryButtonStyle())
                         .focused($startFocused)
                     if !isReady {

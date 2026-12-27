@@ -39,7 +39,7 @@ struct TMDBKeyView: View {
                     if env.hasTMDBKey {
                         Button(role: .destructive) {
                             Task { await env.setTMDBKey(""); dismiss() }
-                        } label: { Label("Remove key", systemImage: "trash") }
+                        } label: { Label("Remove Key", systemImage: "trash") }
                         .buttonStyle(SecondaryButtonStyle())
                     }
                 }

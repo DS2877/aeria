@@ -49,7 +49,7 @@ struct AIKeyView: View {
                         Button(role: .destructive) {
                             Task { await env.setAIKey(""); dismiss() }
                         } label: {
-                            Label("Remove key", systemImage: "trash")
+                            Label("Remove Key", systemImage: "trash")
                         }
                         .buttonStyle(SecondaryButtonStyle())
                     }

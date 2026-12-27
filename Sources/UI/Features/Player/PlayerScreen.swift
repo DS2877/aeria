@@ -59,12 +59,23 @@ struct PlayerScreen: View {
         return { offset in zap(offset: offset) }
     }
 
+    private var vlcChannels: (@MainActor () -> Void)? {
+        guard canZap else { return nil }
+        return { showChannelPanel = true }
+    }
+
+    private var vlcRecall: (@MainActor () -> Void)? {
+        guard canZap else { return nil }
+        return { recallLastChannel() }
+    }
+
     private var canZap: Bool {
         (currentLineup?.channels.count ?? 0) > 1 && makePlayback != nil
             && currentLineup?.currentIndex != nil
     }
 
-    var body: some View {
+    /// The picture — whichever engine the stream needs — and Up Next over it.
+    private var picture: some View {
         ZStack {
             switch PlaybackEngine.choose(for: playing.url) {
             case .vlc:
@@ -74,8 +85,8 @@ struct PlayerScreen: View {
                                 onProgress: onProgress,
                                 onFinished: { [finished = playing] in handleFinished(finished) },
                                 onZap: vlcZap,
-                                onChannels: canZap ? { showChannelPanel = true } : nil,
-                                onRecall: canZap ? { recallLastChannel() } : nil,
+                                onChannels: vlcChannels,
+                                onRecall: vlcRecall,
                                 isCovered: showChannelPanel || reminderPrompt != nil,
                                 showTracks: $showVLCOptions)
                     .id(playing.id)
@@ -92,48 +103,22 @@ struct PlayerScreen: View {
             }
         }
         .animation(.easeOut(duration: 0.35), value: upNext?.id)
+    }
+
+    var body: some View {
+        picture
         // Zapping works whichever engine the first channel opens in.
         .onAppear { if currentLineup == nil { currentLineup = lineup } }
         // The channel list and reminders sit above both engines.
         .fullScreenCover(isPresented: $showChannelPanel) {
-            if let lineup = currentLineup {
-                ChannelZapPanel(
-                    lineup: lineup,
-                    nowTexts: nowTexts,
-                    onPick: { channel in
-                        showChannelPanel = false
-                        switchTo(channel)
-                    },
-                    onClose: { showChannelPanel = false }
-                )
-            }
+            channelPanel
         }
         .background {
             Color.clear.fullScreenCover(item: $reminderPrompt) { reminder in
-                ReminderPrompt(
-                    reminder: reminder,
-                    onWatch: { watchReminder(reminder) },
-                    onDismiss: {
-                        env.reminders.finish(reminder)
-                        reminderPrompt = nil
-                    }
-                )
-                .presentationBackground(.clear)
+                prompt(for: reminder)
             }
         }
-        .task {
-            env.reminders.playerActive = true
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
-                if !isCovered,
-                   let due = env.reminders.due(at: Date()), due.channelID != playing.id.rawValue {
-                    reminderPrompt = due
-                } else if let due = env.reminders.due(at: Date()), due.channelID == playing.id.rawValue {
-                    // Already watching it.
-                    env.reminders.finish(due)
-                }
-            }
-        }
+        .task { await watchForReminders() }
         .onDisappear { if !isCovered { env.reminders.playerActive = false } }
         .task(id: upNext?.id) {
             guard let next = upNext else { return }
@@ -144,6 +129,47 @@ struct PlayerScreen: View {
             }
             upNext = nil
             advance(to: next)
+        }
+    }
+
+    @ViewBuilder
+    private var channelPanel: some View {
+        if let lineup = currentLineup {
+            ChannelZapPanel(
+                lineup: lineup,
+                nowTexts: nowTexts,
+                onPick: { channel in
+                    showChannelPanel = false
+                    switchTo(channel)
+                },
+                onClose: { showChannelPanel = false }
+            )
+        }
+    }
+
+    private func prompt(for reminder: Reminder) -> some View {
+        ReminderPrompt(
+            reminder: reminder,
+            onWatch: { watchReminder(reminder) },
+            onDismiss: {
+                env.reminders.finish(reminder)
+                reminderPrompt = nil
+            }
+        )
+        .presentationBackground(.clear)
+    }
+
+    /// While a player is up it shows due reminders itself.
+    private func watchForReminders() async {
+        env.reminders.playerActive = true
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, let due = env.reminders.due(at: Date()) else { continue }
+            if due.channelID == playing.id.rawValue {
+                env.reminders.finish(due)   // already watching it
+            } else if !isCovered {
+                reminderPrompt = due
+            }
         }
     }
 

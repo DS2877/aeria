@@ -120,7 +120,7 @@ struct VODBrowseView: View {
                             message: model.filter.isNarrowed
                                 ? "Nothing in your library matches these filters."
                                 : "Your provider didn't return any \(kind.title.lowercased()).",
-                            actionTitle: model.filter.isNarrowed ? "Clear filters" : nil,
+                            actionTitle: model.filter.isNarrowed ? "Clear Filters" : nil,
                             action: model.filter.isNarrowed ? { model.clearFilters() } : nil
                         )
                         .frame(minHeight: 400)

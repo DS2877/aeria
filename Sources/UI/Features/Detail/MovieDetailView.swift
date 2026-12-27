@@ -159,7 +159,7 @@ struct MovieDetailView: View {
                     if progress?.isResumable == true {
                         Button(role: .destructive) {
                             env.removeFromContinueWatching(id: movie.id)
-                        } label: { Label("Clear resume point", systemImage: "minus.circle") }
+                        } label: { Label("Clear Resume Point", systemImage: "minus.circle") }
                     }
                 }
 

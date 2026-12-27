@@ -34,7 +34,18 @@ struct PersonalizeView: View {
 
     private let choiceColumns = [GridItem(.adaptive(minimum: 240, maximum: 320), spacing: Metrics.space2)]
 
+    @ViewBuilder
     var body: some View {
+        if mode == .settings {
+            // Leaving with Menu keeps what you changed, like tvOS Settings —
+            // it never quietly throws it away.
+            form.onExitCommand { finish() }
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         ZStack {
             Palette.canvas.ignoresSafeArea()
 
@@ -43,12 +54,12 @@ struct PersonalizeView: View {
                     header
 
                     if audioLanguages.isEmpty {
-                        PersonalizeSection("Your languages", nil) {
+                        PersonalizeSection("Your Languages", nil) {
                             Text("We'll detect the languages in your library as it finishes scanning. You can set these in Settings any time.")
                                 .font(.dsBody).foregroundStyle(Palette.textSecondary)
                         }
                     } else {
-                        PersonalizeSection("Your languages", "Content in these languages gets its own row on Home and is prioritised everywhere.") {
+                        PersonalizeSection("Your Languages", "Content in these languages gets its own row on Home and is prioritised everywhere.") {
                             LazyVGrid(columns: choiceColumns, alignment: .leading, spacing: Metrics.space2) {
                                 ForEach(audioLanguages, id: \.self) { lang in
                                     ChoiceCard(title: lang.displayName,
@@ -61,7 +72,7 @@ struct PersonalizeView: View {
                     }
 
                     if !subtitleLanguages.isEmpty {
-                        PersonalizeSection("Subtitle language", "Used for the “With Your Subtitles” row and as the default subtitle track.") {
+                        PersonalizeSection("Subtitle Language", "Used for the “With Your Subtitles” row and as the default subtitle track.") {
                             LazyVGrid(columns: choiceColumns, alignment: .leading, spacing: Metrics.space2) {
                                 ForEach(subtitleLanguages, id: \.self) { lang in
                                     ChoiceCard(title: lang.displayName,
@@ -74,7 +85,7 @@ struct PersonalizeView: View {
                         }
                     }
 
-                    PersonalizeSection("Live TV channels", "Which channels appear in Live TV, the Guide and the Home live rows.") {
+                    PersonalizeSection("Live TV Channels", "Which channels appear in Live TV, the Guide and the Home live rows.") {
                         LazyVGrid(columns: choiceColumns, alignment: .leading, spacing: Metrics.space2) {
                             ForEach(ChannelRegionScope.offered) { option in
                                 ChoiceCard(title: option.title,
@@ -87,7 +98,7 @@ struct PersonalizeView: View {
                             .font(.dsCaption).foregroundStyle(Palette.textTertiary)
                     }
 
-                    PersonalizeSection("Playback & content", nil) {
+                    PersonalizeSection("Playback & Content", nil) {
                         VStack(spacing: Metrics.space2) {
                             OptionRow(icon: "eye.slash",
                                       title: "Hide adult categories",
@@ -112,7 +123,7 @@ struct PersonalizeView: View {
                         }
                     }
 
-                    PersonalizeSection("Home screen rows", "Turn rows on or off — they appear in this order.") {
+                    PersonalizeSection("Home Screen Rows", "Turn rows on or off — they appear in this order.") {
                         VStack(spacing: Metrics.space2) {
                             ForEach(HomeRowKind.allCases) { row in
                                 OptionRow(icon: nil,
@@ -165,13 +176,26 @@ struct PersonalizeView: View {
         }
     }
 
+    private func finish() {
+        var next = working
+        if mode == .onboarding { next.hasOnboarded = true }
+        if next != env.preferences.preferences {
+            env.preferences.update { $0 = next }
+            Task { await env.applyPreferences() }
+        }
+        onDone()
+        if mode == .settings { dismiss() }
+    }
+
     // MARK: - Header / footer
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Metrics.space1) {
             Text(mode == .onboarding ? "Make it yours" : "Personalize")
                 .font(.dsHero)
-            Text("A few quick choices so the app shows you what matters. Everything here can be changed later in Settings.")
+            Text(mode == .onboarding
+                 ? "A few quick choices so the app shows you what matters. Everything here can be changed later in Settings."
+                 : "What you see on Home and in browsing. Changes are saved when you leave.")
                 .font(.dsBody)
                 .foregroundStyle(Palette.textSecondary)
         }
@@ -179,20 +203,7 @@ struct PersonalizeView: View {
 
     private var footer: some View {
         HStack(spacing: Metrics.space2) {
-            if mode == .settings {
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(SecondaryButtonStyle())
-            }
-            Button {
-                var next = working
-                if mode == .onboarding { next.hasOnboarded = true }
-                env.preferences.update { $0 = next }
-                Task { await env.applyPreferences() }
-                onDone()
-                if mode == .settings { dismiss() }
-            } label: {
-                Text(mode == .onboarding ? "Finish setup" : "Save changes")
-            }
+            Button(mode == .onboarding ? "Finish Setup" : "Done") { finish() }
             .buttonStyle(PrimaryButtonStyle())
         }
         .padding(.top, Metrics.space4)

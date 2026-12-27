@@ -372,7 +372,7 @@ struct SeriesDetailView: View {
                 env.markEpisodesWatched(ids)
             }
         } label: {
-            Label(allWatched ? "Mark season unwatched" : "Mark season watched",
+            Label(allWatched ? "Mark Season Unwatched" : "Mark Season Watched",
                   systemImage: allWatched ? "arrow.uturn.backward" : "checkmark.circle")
         }
         .buttonStyle(SecondaryButtonStyle())
