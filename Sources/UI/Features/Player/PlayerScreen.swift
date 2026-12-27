@@ -24,6 +24,9 @@ struct PlayerScreen: View {
     let onProgress: @MainActor (CatalogID, ContentKind, Double, Double) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppEnvironment.self) private var env
+    /// A programme reminder starting while you watch.
+    @State private var reminderPrompt: Reminder?
     @State private var model: PlayerModel?
     /// What's playing now — `item` until an Up Next hand-off replaces it.
     @State private var current: PlaybackItem?
@@ -240,7 +243,38 @@ struct PlayerScreen: View {
             }
         }
         // The channel panel covering us isn't leaving the player.
-        .onDisappear { if !showChannelPanel { model?.teardown() } }
+        .onDisappear {
+            if !showChannelPanel && reminderPrompt == nil {
+                model?.teardown()
+                env.reminders.playerActive = false
+            }
+        }
+        .background {
+            Color.clear.fullScreenCover(item: $reminderPrompt) { reminder in
+                ReminderPrompt(
+                    reminder: reminder,
+                    onWatch: { watchReminder(reminder) },
+                    onDismiss: {
+                        env.reminders.finish(reminder)
+                        reminderPrompt = nil
+                    }
+                )
+                .presentationBackground(.clear)
+            }
+        }
+        .task {
+            env.reminders.playerActive = true
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                if reminderPrompt == nil, !showChannelPanel,
+                   let due = env.reminders.due(at: Date()), due.channelID != playing.id.rawValue {
+                    reminderPrompt = due
+                } else if let due = env.reminders.due(at: Date()), due.channelID == playing.id.rawValue {
+                    // Already watching it.
+                    env.reminders.finish(due)
+                }
+            }
+        }
         .task {
             // Fill the Info panel's channel strip with what's on.
             guard canZap, let nowTexts, let lineup = currentLineup ?? lineup else { return }
@@ -256,6 +290,19 @@ struct PlayerScreen: View {
     private func zap(offset: Int) {
         guard let next = currentLineup?.channel(offset: offset) else { return }
         switchTo(next)
+    }
+
+    private func watchReminder(_ reminder: Reminder) {
+        env.reminders.finish(reminder)
+        reminderPrompt = nil
+        let id = CatalogID(rawValue: reminder.channelID)
+        Task { @MainActor in
+            if let channel = currentLineup?.channels.first(where: { $0.id == id }) {
+                switchTo(channel)
+            } else if let next = await env.playback(forChannel: id) {
+                advance(to: next)
+            }
+        }
     }
 
     private func recallLastChannel() {

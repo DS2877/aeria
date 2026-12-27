@@ -17,6 +17,9 @@ public struct Reminder: Codable, Identifiable, Equatable, Sendable {
 @Observable
 public final class ReminderStore {
     public private(set) var items: [Reminder] = []
+    /// A player is on screen: it shows due reminders itself, so the shell's
+    /// banner (hidden under it) holds back.
+    public var playerActive = false
     /// Reminders shown and dealt with — kept out of `due` until they expire.
     private var handled: Set<String> = []
     private let defaults: UserDefaults

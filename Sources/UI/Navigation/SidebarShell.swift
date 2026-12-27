@@ -205,7 +205,7 @@ struct SidebarShell: View {
                         env.reminders.finish(shown)
                         dueReminder = nil
                     }
-                } else if let next = env.reminders.due(at: Date()) {
+                } else if !env.reminders.playerActive, let next = env.reminders.due(at: Date()) {
                     shownSince = Date()
                     dueReminder = next
                 }

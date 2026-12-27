@@ -41,6 +41,11 @@ Entertainment, primary language English.
 > Open Movies & Series for everything on demand — ranked for you, browsable by
 > collection and genre, with resume and Up Next.
 >
+> **Never miss the start**
+> Pick a programme in the guide or on a channel's page and Aeria+ tells you when
+> it begins — over whatever you're watching — and takes you there in one click.
+> Flip back to the channel you were on with Last Channel.
+>
 > **It cleans up the mess**
 > "SE | Channel One HD [1080p]" becomes "Channel One", and the same channel listed
 > three times shows once, in its best quality. Episodes are matched into seasons.
