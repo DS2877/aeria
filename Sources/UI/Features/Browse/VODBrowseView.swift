@@ -244,7 +244,7 @@ struct VODBrowseView: View {
         // One region: pressing ↑ from the grid lands on the last-used control
         // here (a chip or Filters), ↓ returns to the grid.
         .focusSection()
-        .sheet(isPresented: $showFilters) {
+        .fullScreenCover(isPresented: $showFilters) {
             FilterSheet(
                 filter: Binding(get: { model.filter }, set: { model.filter = $0 }),
                 genres: model.availableGenres,
@@ -365,6 +365,7 @@ struct VODBrowseView: View {
                 .font(.dsCaption).foregroundStyle(Palette.textTertiary)
         }
         .padding(.horizontal, Metrics.screenMargin)
+        .padding(.bottom, Metrics.space2)   // room for a focused poster's lift
     }
 
     /// Surprise Me and Filters, then — inside a category — the way back and

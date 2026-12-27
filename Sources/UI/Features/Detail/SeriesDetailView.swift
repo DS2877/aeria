@@ -156,7 +156,7 @@ struct SeriesDetailView: View {
 
         let backdrop = series.backdropURL ?? enriched?.backdropURL ?? series.posterURL ?? enriched?.posterURL
 
-        DetailScaffold(title: series.title, backdropURL: backdrop, contentMaxWidth: 1600) {
+        DetailScaffold(title: series.title, backdropURL: backdrop) {
             titleBlock(series)
             actions(series)
             info(series)
@@ -359,6 +359,7 @@ struct SeriesDetailView: View {
             Text(names.joined(separator: ", "))
                 .font(.dsCaption).foregroundStyle(Palette.textSecondary)
         }
+        .frame(maxWidth: 1100, alignment: .leading)
     }
 
     /// Toggles the whole visible season between watched and unwatched.

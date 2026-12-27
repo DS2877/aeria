@@ -11,8 +11,18 @@ import SwiftUI
 struct LiveChannelPlayerModifier: ViewModifier {
     @Binding var channelID: CatalogID?
     @Environment(AppEnvironment.self) private var env
-    @State private var playback: PlaybackItem?
+    @State private var session: Session?
     @State private var lineup: [Channel] = []
+
+    /// What the player opens with. The line-up travels with the stream: a
+    /// cover only sees the state from when this view was last drawn, so read
+    /// from `lineup` directly the first channel opened on every screen had no
+    /// channel up/down and no channel list.
+    private struct Session: Identifiable {
+        let playback: PlaybackItem
+        let lineup: ChannelLineup
+        var id: CatalogID { playback.id }
+    }
 
     func body(content: Content) -> some View {
         content
@@ -30,14 +40,18 @@ struct LiveChannelPlayerModifier: ViewModifier {
                     if !lineup.contains(where: { $0.id == id }), let channel = await env.repository.channel(id: id) {
                         lineup.insert(channel, at: 0)
                     }
-                    playback = await env.playback(forChannel: id)
-                    if playback == nil { channelID = nil }
+                    if let playback = await env.playback(forChannel: id) {
+                        session = Session(playback: playback,
+                                          lineup: ChannelLineup(channels: lineup, currentID: playback.id))
+                    } else {
+                        channelID = nil
+                    }
                 }
             }
-            .fullScreenCover(item: $playback, onDismiss: { channelID = nil }) { item in
+            .fullScreenCover(item: $session, onDismiss: { channelID = nil }) { session in
                 PlayerScreen(
-                    item: item,
-                    lineup: ChannelLineup(channels: lineup, currentID: item.id),
+                    item: session.playback,
+                    lineup: session.lineup,
                     makePlayback: { channel in await env.playback(forChannel: channel.id) },
                     nowText: { channel in
                         guard let epgID = channel.epgID else { return nil }

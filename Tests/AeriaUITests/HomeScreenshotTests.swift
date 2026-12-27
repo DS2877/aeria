@@ -335,6 +335,10 @@ final class HomeScreenshotTests: XCTestCase {
         sleep(1)
         noteFocus(app, "transport bar")
         snap("81-guide-transport")
+        // The first channel opened on a screen has to have these too.
+        let next = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Next Channel'")).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3), "no channel up/down in the player")
         remote.press(.right)
         sleep(1)
         remote.press(.select)

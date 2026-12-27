@@ -225,6 +225,7 @@ struct MovieDetailView: View {
             Text(names.joined(separator: ", "))
                 .font(.dsCaption).foregroundStyle(Palette.textSecondary)
         }
+        .frame(maxWidth: 1100, alignment: .leading)
     }
 
     private func timecode(_ seconds: Double) -> String {

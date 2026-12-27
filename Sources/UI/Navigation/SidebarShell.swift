@@ -62,14 +62,13 @@ struct SidebarShell: View {
     private var primary: [Section] { Self.primary(for: mode) }
 
     /// Rail widths. The content keeps a permanent `collapsed`-wide gutter; when
-    /// the rail expands it draws over the gutter *and* the content scales back
-    /// out of its way (the Apple TV app move) so nothing is ever hidden.
+    /// the rail expands it draws over the gutter *and* the content slides out
+    /// of its way (the Apple TV app move) so no leading edge is ever hidden.
     private static let collapsed: CGFloat = 108
     private static let expanded: CGFloat = 292
 
-    /// How far the content is pushed + how much it shrinks while the rail is
-    /// open. Tuned so the content's leading edge clears the expanded rail.
-    private static let contentInsetShift: CGFloat = expanded - collapsed
+    /// How far the content steps aside for the open rail.
+    private static let openShift: CGFloat = 178
     private static let railAnimation: Animation = .easeOut(duration: 0.26)
 
     /// Restored synchronously at init so the first frame already shows the
@@ -141,11 +140,11 @@ struct SidebarShell: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.35), value: env.loadProgress(for: mode))
-                // While the rail is open: nudge the content right and shrink it
-                // toward its trailing edge so its leading edge clears the rail,
-                // and dim it so the menu clearly has focus.
-                .offset(x: railExpanded ? Self.contentInsetShift * 0.32 : 0)
-                .scaleEffect(railExpanded ? 0.92 : 1, anchor: .trailing)
+                // While the rail is open: slide the content aside so its leading
+                // edge clears the rail, and dim it so the menu clearly has focus.
+                // (Not shrunk: scaled, scroll views stop reaching the screen's
+                // edges and cut everything off with a hard line top and bottom.)
+                .offset(x: railExpanded ? Self.openShift : 0)
                 .overlay {
                     Rectangle().fill(.black)
                         // While Home only shows its loading panel there's nothing to

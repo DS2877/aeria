@@ -5,9 +5,6 @@ import SwiftUI
 struct DetailScaffold<Content: View>: View {
     let title: String
     let backdropURL: URL?
-    /// How wide the content column may grow. Series pass a wider value so the
-    /// episode list doesn't float in a narrow strip.
-    var contentMaxWidth: CGFloat = 1320
     @ViewBuilder let content: () -> Content
 
     private var hasBackdrop: Bool { backdropURL != nil }
@@ -18,13 +15,13 @@ struct DetailScaffold<Content: View>: View {
             ZStack(alignment: .topLeading) {
                 backdrop
 
-                VStack(alignment: .leading, spacing: Metrics.space3) {
+                VStack(alignment: .leading, spacing: Metrics.space4) {
                     Spacer().frame(height: hasBackdrop ? backdropHeight * 0.52 : Metrics.space7)
                     content()
                 }
                 .padding(.horizontal, Metrics.screenMargin)
                 .padding(.bottom, Metrics.space7)
-                .frame(maxWidth: contentMaxWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .background(Palette.canvas.ignoresSafeArea())
@@ -68,6 +65,9 @@ struct DetailScaffold<Content: View>: View {
             // Tall enough to fade out by itself — cut short it left a hard edge.
             .frame(height: 900)
             .frame(maxWidth: .infinity)
+            // Melts into the menu instead of starting at a line.
+            .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading,
+                                 endPoint: UnitPoint(x: 0.22, y: 0.5)))
             .padding(.trailing, -130)
             .frame(height: backdropHeight, alignment: .top)
             .allowsHitTesting(false)

@@ -13,6 +13,11 @@ final class ChannelArtTests: XCTestCase {
         XCTAssertEqual(ChannelArt.initials("Aurora2 FHD"), "A2")
     }
 
+    func testNumberedChannelsUseTheirNumber() {
+        XCTAssertEqual(ChannelArt.initials("Event 001"), "E1")
+        XCTAssertEqual(ChannelArt.initials("Event 012"), "E12")
+    }
+
     func testNeverEmptyForANamedChannel() {
         XCTAssertEqual(ChannelArt.initials("TV"), "TV")
         XCTAssertEqual(ChannelArt.initials("Nova"), "N")

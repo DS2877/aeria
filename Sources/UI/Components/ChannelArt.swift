@@ -77,7 +77,11 @@ struct ChannelArt: View {
             if !digits.isEmpty { return (String(first) + String(digits.reversed().prefix(2))).uppercased() }
         }
         let picked = words.prefix(3).compactMap { word -> String? in
-            word.first.map { $0.isNumber ? String(word.prefix(2)) : String($0) }
+            guard let first = word.first else { return nil }
+            guard first.isNumber else { return String(first) }
+            // "001" is 1, not "00".
+            let number = word.drop { $0 == "0" }
+            return number.isEmpty ? "0" : String(number.prefix(2))
         }.joined().uppercased()
         return picked.isEmpty ? String(name.prefix(2)).uppercased() : picked
     }

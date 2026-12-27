@@ -235,9 +235,8 @@ private struct HistoryRowView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(Metrics.space2)
         }
-        .buttonStyle(.card)
+        .buttonStyle(RowButtonStyle())
         .sectionEntryTarget()
         .contextMenu {
             if !row.finished {

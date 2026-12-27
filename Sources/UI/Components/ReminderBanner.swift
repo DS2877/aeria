@@ -38,7 +38,7 @@ struct ReminderBanner: View {
             .background(.white, in: Capsule())
         }
         .padding(Metrics.space2)
-        .frame(width: 860)
+        .frame(width: 760)
         // Solid: a material over a near-black screen all but disappears.
         .background(Palette.surfaceElevated, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.14)))
