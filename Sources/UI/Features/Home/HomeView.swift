@@ -260,7 +260,8 @@ struct HomeView: View {
         if mode == .tv, let tv = model.content.tv {
             TVHomeLayout(content: tv,
                          onPlay: { watching = $0 },
-                         onOpen: { path.append(.channel($0)) })
+                         onOpen: { path.append(.channel($0)) },
+                         isWatching: watching != nil)
         } else if model.content.rows.isEmpty && model.content.liveHeroes.isEmpty {
             EmptyStateView(
                 icon: "tv",

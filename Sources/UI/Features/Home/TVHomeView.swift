@@ -12,6 +12,10 @@ struct TVHomeLayout: View {
     /// Open a channel's page (its schedule).
     let onOpen: (CatalogID) -> Void
 
+    /// The player is up. When it closes, focus goes back to the first tile —
+    /// the channel just watched, now first in Jump Back In — not the rail.
+    var isWatching = false
+
     @Environment(\.sectionDiveToken) private var shellDiveToken
     @Environment(\.isEnabled) private var isEnabled
     /// Bumped once when the layout first appears: the shell's own "land on
@@ -42,6 +46,13 @@ struct TVHomeLayout: View {
             claimedFocus = true
             try? await Task.sleep(for: .milliseconds(250))
             if isEnabled { launchBump &+= 1 }
+        }
+        .onChange(of: isWatching) { was, now in
+            guard was, !now else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(400))
+                if isEnabled { launchBump &+= 1 }
+            }
         }
     }
 }
