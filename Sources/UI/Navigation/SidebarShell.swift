@@ -203,7 +203,10 @@ struct SidebarShell: View {
             }
             #endif
             while !Task.isCancelled {
-                if let shown = dueReminder {
+                if dueReminder != nil, env.reminders.playerActive {
+                    // A player came up: it shows the reminder itself.
+                    dueReminder = nil
+                } else if let shown = dueReminder {
                     // Up for a minute and a half, then it's dealt with.
                     if let since = shownSince, Date().timeIntervalSince(since) > 90 {
                         env.reminders.finish(shown)
