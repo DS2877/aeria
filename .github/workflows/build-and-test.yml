@@ -61,28 +61,6 @@ jobs:
           # Re-derive the real exit status from the log (grep above swallows it).
           grep -q "\*\* TEST SUCCEEDED \*\*" xcodebuild.log
 
-      - name: Capture Home screenshots
-        if: success()
-        continue-on-error: true
-        run: |
-          xcodebuild test \
-            -project Aeria.xcodeproj \
-            -scheme AeriaScreenshots \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -resultBundlePath Screenshots.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -30
-          mkdir -p screenshots
-          xcrun xcresulttool export attachments --path Screenshots.xcresult --output-path screenshots || true
-          ls -la screenshots
-
-      - name: Upload screenshots
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: home-screenshots
-          path: screenshots
-          if-no-files-found: ignore
-
       - name: Summarise failures
         if: failure()
         run: |
@@ -99,4 +77,59 @@ jobs:
           path: |
             xcodebuild.log
             TestResults.xcresult
+          if-no-files-found: ignore
+
+  # Every UI test, spread over parallel Macs: each takes its share of the list
+  # (every Nth test), so a new test is picked up without touching this file.
+  screenshots:
+    runs-on: macos-26
+    timeout-minutes: 45
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      SHARDS: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+
+      - name: Generate project
+        run: sh ci_scripts/ci_post_clone.sh
+
+      - name: TMDB token (optional)
+        env:
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+        run: sh ci_scripts/ci_pre_xcodebuild.sh
+
+      - name: Run this share of the UI tests
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -F "Apple TV 4K (3rd generation) (" | grep -vF "1080p" | tail -1 | grep -oE '[0-9A-F-]{36}' || true)
+          if [ -z "$UDID" ]; then echo "No Apple TV simulator on this runner" >&2; exit 1; fi
+          ONLY=$(for f in Tests/AeriaUITests/*.swift; do
+                   class=$(grep -oE 'class [A-Za-z0-9_]+' "$f" | head -1 | cut -d' ' -f2)
+                   grep -oE 'func test[A-Za-z0-9_]*' "$f" | cut -d' ' -f2 | sed "s|^|-only-testing:AeriaUITests/$class/|"
+                 done | awk -v n="$SHARDS" -v k="${{ matrix.shard }}" 'NR % n == k')
+          echo "$ONLY"
+          set -o pipefail
+          status=0
+          xcodebuild test -project Aeria.xcodeproj -scheme AeriaScreenshots \
+            -destination "id=$UDID" -resultBundlePath Screenshots.xcresult \
+            $ONLY CODE_SIGNING_ALLOWED=NO 2>&1 | tee ui.log | grep -E "error:|Test Case .* (passed|failed)|\*\* TEST |Executed [0-9]+ test" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" ui.log || status=1
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments --path Screenshots.xcresult --output-path screenshots || true
+          exit $status
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-screenshots-${{ matrix.shard }}
+          path: screenshots
           if-no-files-found: ignore

@@ -314,6 +314,80 @@ final class HomeScreenshotTests: XCTestCase {
         snap("24-back-on-movies-grid")
     }
 
+    /// Full screen from the Guide is the full live player: the channel list
+    /// opens from its transport bar.
+    func testGuideFullScreenHasChannelList() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AeriaScreenshots", "-AeriaScreenshotSection", "guide"]
+        app.launch()
+        sleep(12)
+        let remote = XCUIRemote.shared
+        remote.press(.select)        // rail → guide
+        sleep(3)
+        remote.press(.select)        // preview
+        sleep(7)
+        remote.press(.select)        // full screen
+        sleep(12)
+        remote.press(.select)        // show the transport bar
+        sleep(1)
+        snap("80-guide-full-screen")
+        remote.press(.up)
+        sleep(1)
+        noteFocus(app, "transport bar")
+        snap("81-guide-transport")
+        remote.press(.right)
+        sleep(1)
+        remote.press(.select)
+        sleep(4)
+        noteFocus(app, "after transport item")
+        snap("82-guide-channel-list")
+    }
+
+    /// The Filters sheet over Movies.
+    func testFiltersSheet() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AeriaScreenshots", "-AeriaScreenshotSection", "movies"]
+        app.launch()
+        sleep(12)
+        let remote = XCUIRemote.shared
+        remote.press(.select)        // rail → first genre
+        sleep(2)
+        remote.press(.up)            // the controls row
+        sleep(1)
+        remote.press(.right)
+        sleep(1)
+        noteFocus(app, "controls row")
+        remote.press(.select)
+        sleep(3)
+        snap("83-filters")
+        remote.press(.down)
+        sleep(1)
+        remote.press(.down)
+        sleep(1)
+        noteFocus(app, "filters")
+        snap("84-filters-chips")
+    }
+
+    /// A channel's own page, with a reminder set on what's on later.
+    func testChannelPage() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AeriaScreenshots", "-AeriaMode", "tv"]
+        app.launch()
+        sleep(12)
+        let remote = XCUIRemote.shared
+        remote.press(.down); sleep(1)
+        remote.press(.down); sleep(1)
+        remote.press(.down); sleep(2)
+        remote.press(.select)        // Starting Soon opens the channel's page
+        sleep(4)
+        snap("85-channel-page")
+        remote.press(.down); sleep(1)
+        remote.press(.select)        // remind me
+        sleep(2)
+        noteFocus(app, "later today")
+        snap("86-channel-reminder-set")
+    }
+
     /// Record what holds focus — the screenshots show *where*, this says *what*.
     private func noteFocus(_ app: XCUIApplication, _ step: String) {
         let focused = app.descendants(matching: .any)
