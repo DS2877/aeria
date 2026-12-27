@@ -16,7 +16,7 @@ struct FilterSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space4) {
-                HStack {
+                HStack(spacing: Metrics.space2) {
                     Text("Filters").font(.dsTitle).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button("Reset") { working = CatalogFilter(sort: working.sort) }

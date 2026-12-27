@@ -263,3 +263,15 @@ first because none of it has seen a compiler:
 3. Collect the Home timing log numbers; only then decide on Home perf work.
 4. Wave 2: genre-tally cache → "For You" sort → playback speed.
 5. Revisit "drop foreign VOD rows at import" with the user as its own decision.
+
+## Design pass at full size (2026-12-27)
+
+Done: one button language (white = focused, nowhere else), captions clear of
+focused cards, hero to the screen edges, content slides aside for the menu,
+Filters full screen, one title position, channel controls in every live player
+(also the first channel opened), Personalize saves on leaving.
+
+Can't be verified in the simulator, needs a real Apple TV:
+- Play/Pause on the "starting now" banner.
+- Channel up/down, list and Last Channel in the VLC engine (MPEG-TS streams).
+- Artwork-heavy scrolling with a large real library.

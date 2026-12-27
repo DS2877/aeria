@@ -127,6 +127,7 @@ public struct PosterCard: View {
                         .font(.dsCaption)
                         .foregroundStyle(Palette.textSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
             .padding(.horizontal, 2)

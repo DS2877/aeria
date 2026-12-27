@@ -37,7 +37,9 @@ private struct RowButtonBody: View {
 
 // MARK: - CTA buttons
 
-/// The primary call to action — a bright pill, dark label. Apple TV app "Play".
+/// The primary call to action. White means "focused", everywhere: unfocused it is
+/// only a stronger grey than its neighbours, so there's never a second white
+/// button to mistake for the one you're on.
 public struct PrimaryButtonStyle: ButtonStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
@@ -60,12 +62,11 @@ private struct CTABody: View {
     @Environment(\.isEnabled) private var isEnabled
 
     private var fill: Color {
-        if prominent { return isFocused ? .white : Color(white: 0.92) }
-        return isFocused ? Palette.focusFill : Color.white.opacity(0.14)
+        if isFocused { return prominent ? .white : Palette.focusFill }
+        return .white.opacity(prominent ? 0.28 : 0.14)
     }
     private var label: Color {
-        if prominent { return Palette.canvas }
-        return isFocused ? Palette.canvas : Palette.textPrimary
+        isFocused ? Palette.canvas : Palette.textPrimary
     }
 
     var body: some View {

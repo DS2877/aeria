@@ -50,10 +50,13 @@ public struct Shelf<Item: Identifiable, Card: View>: View {
         if let headerRoute {
             NavigationLink(value: headerRoute) {
                 HStack(spacing: Metrics.space1) {
-                    SectionHeader(title, subtitle: subtitle)
+                    Text(title).font(.dsSectionHeader)
+                    if let subtitle {
+                        Text(subtitle).font(.dsCaption).opacity(0.6)
+                    }
                     Image(systemName: "chevron.right")
                         .font(.dsCaption)
-                    Spacer(minLength: 0)
+                        .opacity(0.6)
                 }
             }
             .buttonStyle(SeeAllLinkStyle())
@@ -64,7 +67,8 @@ public struct Shelf<Item: Identifiable, Card: View>: View {
     }
 }
 
-/// A shelf's "see all" header link — a restrained focus tint + lift, no card fill.
+/// A shelf's "see all" header link: a plain heading until focused, then the same
+/// white pill as every other button — a tinted chevron alone was easy to miss.
 private struct SeeAllLinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         SeeAllLinkBody(configuration: configuration)
@@ -75,9 +79,21 @@ private struct SeeAllLinkBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isFocused) private var isFocused
     var body: some View {
-        configuration.label
-            .foregroundStyle(isFocused ? Palette.accent : Palette.textTertiary)
-            .scaleEffect(isFocused ? 1.03 : 1, anchor: .leading)
-            .animation(Metrics.focusAnimation, value: isFocused)
+        HStack(spacing: 0) {
+            configuration.label
+                .lineLimit(1)
+                .foregroundStyle(isFocused ? Palette.canvas : Palette.textPrimary)
+                .padding(.horizontal, Metrics.space2)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(isFocused ? Palette.focusFill : .clear))
+                // The pill grows around the text; the text stays in line with
+                // every other heading.
+                .padding(.horizontal, -Metrics.space2)
+                .padding(.vertical, -8)
+            // Full width, so ↑ from any card in the row still reaches it.
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+        .animation(Metrics.focusAnimation, value: isFocused)
     }
 }
