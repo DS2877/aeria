@@ -197,6 +197,10 @@ struct SidebarShell: View {
                 dueReminder = Reminder(id: "preview", channelID: "preview", channelName: "Arena Sport 1",
                                        title: "Ice Hockey Live", start: Date().addingTimeInterval(30))
             }
+            if ProcessInfo.processInfo.arguments.contains("-AeriaReminderInPlayer") {
+                env.reminders.toggle(channelID: CatalogID(rawValue: "preview"), channelName: "Arena Sport Premium",
+                                     title: "Ice Hockey Live", start: Date().addingTimeInterval(50))
+            }
             #endif
             while !Task.isCancelled {
                 if let shown = dueReminder {

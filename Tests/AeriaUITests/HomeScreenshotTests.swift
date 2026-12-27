@@ -261,6 +261,17 @@ final class HomeScreenshotTests: XCTestCase {
         snap("71-reminder-banner")
     }
 
+    /// A reminder starting while a channel plays: the prompt over the picture.
+    func testReminderInPlayer() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AeriaScreenshots", "-AeriaMode", "tv", "-AeriaReminderInPlayer"]
+        app.launch()
+        sleep(12)
+        XCUIRemote.shared.press(.select)   // the first tile: plays its channel
+        sleep(20)
+        snap("72-reminder-in-player")
+    }
+
     /// TV mode's rail: Live TV, Guide, Favorites, History — each click enters it.
     func testTVSidebarWalk() {
         let app = XCUIApplication()
