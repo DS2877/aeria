@@ -122,6 +122,20 @@ backdrop via `EnrichedArtwork(preferEnriched:)`); Top Rated → ranked Top 10
 - "Drop foreign VOD at import" was already true (CatalogWriter filters).
 - Trailers: dropped by the owner.
 
+### 1f. December 2026 (all CI-green, on main, in TestFlight)
+- Mode-first import passes (`AppEnvironment.LoadUnit`, `supportsPartialFetch`),
+  `ModeLoadProgress` + `ModeLoadingView`/`ModeLoadingPill`.
+- TV Home rebuilt (`TVHomeView.swift`, `HomeContent.tv`); one channel look
+  everywhere (`ChannelArt`).
+- Reminders: `ReminderStore` (UserDefaults), `ReminderBanner` in the shell
+  (Play/Pause watches), `ReminderPrompt` over the player; set from the channel
+  page's "Later today", or long-press in Starting Soon / the Guide.
+- Last Channel in the live player's transport menu.
+- Still unverified on device: reminder prompt focus over AVPlayerViewController,
+  `presentationBackground(.clear)` on tvOS, Play/Pause reaching the shell.
+- Next (agreed with the user for 1.1/1.2): catch-up (Xtream `tv_archive`),
+  iCloud sync of favourites/history/reminders, Siri "play <channel>", multiview.
+
 ## 2. Unverified on device — verify before building on top of it
 
 Ask the user to run the build, `⌘U`, and report. Likely compile-risk spots listed
